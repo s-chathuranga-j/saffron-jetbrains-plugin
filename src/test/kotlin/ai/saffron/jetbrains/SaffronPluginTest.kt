@@ -2069,6 +2069,15 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals(listOf("From the run of 2026-11-19 08:30 UTC: kept from an earlier run, this run did not run this scenario."), lines.linesFor(old))
             assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
                 SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
+            // A Ctrl-C that stopped the named run is said under invocation (the runner's notRunOf), so the suite's rows stay.
+            val report = root.resolve(".saffron/reports/latest.json")
+            Files.writeString(report, Files.readString(report).replace(""""invocation":{"scenarios":1,""", """"invocation":{"interrupted":true,"notRun":3,"scenarios":1,"""))
+            assertEquals("Run interrupted (3 not run): 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
+                SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
+            // An interrupted suite run still says it at the top.
+            Files.writeString(report, Files.readString(report).replace(""""interrupted":true,"notRun":3,""", "").replace("{\"startedAt\"", "{\"interrupted\":true,\"notRun\":5,\"startedAt\""))
+            assertEquals("Run interrupted (5 not run): 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
+                SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
         } finally {
             root.toFile().deleteRecursively()
         }

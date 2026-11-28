@@ -328,6 +328,9 @@ object SaffronProjectScan {
             val invocation = root.get("invocation")?.takeIf { it.isJsonObject }?.asJsonObject?.get("totals")?.takeIf { it.isJsonObject }?.asJsonObject
             val fresh = scenarios.filterNot { keptFromEarlier(root, it) }
             val earlier = if (invocation != null) scenarios.size - fresh.size else 0
+            // The runner's notRunOf: a suite run says a Ctrl-C at the top, a folded run of named scenarios under `invocation`.
+            val stop = listOfNotNull(root, root.get("invocation")?.takeIf { it.isJsonObject }?.asJsonObject)
+                .firstOrNull { it.get("interrupted")?.takeIf { f -> f.isJsonPrimitive }?.asBoolean == true }
             val t = if (earlier > 0) invocation!! else root.getAsJsonObject("totals")
             val rows = if (earlier > 0) fresh else scenarios
             LastRun(
@@ -337,8 +340,8 @@ object SaffronProjectScan {
                 // The runner's rule: AI work with no dollar figure is "not reported".
                 costUsd = (t.get("costUsd")?.asDouble ?: 0.0).takeIf { it > 0 || (t.get("aiCalls")?.asInt ?: 0) == 0 },
                 finishedAt = root.get("finishedAt")?.asString?.let { runCatching { Instant.parse(it) }.getOrNull() },
-                interrupted = root.get("interrupted")?.asBoolean == true,
-                notRun = root.get("notRun")?.takeIf { it.isJsonPrimitive }?.asInt,
+                interrupted = stop != null,
+                notRun = stop?.get("notRun")?.takeIf { it.isJsonPrimitive }?.asInt,
                 teardownFailed = teardownFailed(root),
                 blocked = rows.count { it.get("status")?.asString == "red" && it.get("blocked")?.isJsonPrimitive == true },
                 earlierRows = earlier,
