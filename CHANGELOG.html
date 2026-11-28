@@ -1,5 +1,6 @@
-<h3>Unreleased</h3>
+<h3>0.8.6</h3>
 <ul>
+  <li>Under the Saffron Free Use License 1.1, as saffron-ai 1.5.1 is.</li>
   <li>The Files tab's last run line says "Run interrupted" after a stopped run of named scenarios too: saffron-ai now records that stop under the report's <code>invocation</code>, so the suite's other rows stay in the report.</li>
   <li>Right-click Run is a plain run again: it no longer reuses a saved configuration of the same file that has extra arguments (a "Nightly re-record" with <code>--rerecord --headed</code>), and a new one takes none of the Saffron template's switches, tags or extra arguments.</li>
   <li>A scenario run by its line (a name the runner reads as lines, such as <code>Scenario: 2024</code>, or a name the file has twice) is found again by its name when it runs, so Rerun after an edit above it runs that scenario, not whichever block now holds the old line. If the scenario is gone, the run stops and says so. Right-click Run on another scenario that moved to that line gets its own configuration.</li>
