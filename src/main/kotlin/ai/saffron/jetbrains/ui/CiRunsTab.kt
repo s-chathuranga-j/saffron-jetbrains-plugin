@@ -151,7 +151,8 @@ class CiScenario(
     /** Why a red is not the app's ("recorder", "environment", ...): the run did not get to test it. */
     val blocked: String? = null,
 )
-class CiViewProposal(val feature: String = "", val scenario: String = "", val verified: Boolean? = null, val importable: Boolean = false, val reason: String? = null)
+/** [platform]: "ios" or "android" for a device proposal, from saffron-ai 1.6.0. */
+class CiViewProposal(val feature: String = "", val scenario: String = "", val verified: Boolean? = null, val importable: Boolean = false, val reason: String? = null, val platform: String? = null)
 
 /**
  * `saffron report --run <id> --json`: a CI run's results, viewed without importing.
@@ -179,6 +180,11 @@ class RunView(
 )
 
 class ImportedOutcome(val file: String = "", val feature: String = "", val scenario: String = "", val outcome: String = "", val reason: String? = null)
+
+/** An import result's row title; a device proposal (<scenario>.ios.json) names its platform. */
+internal fun importedTitle(p: ImportedOutcome): String =
+    if (p.feature.isEmpty()) p.file
+    else "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}" + (devicePlatform(p.file)?.let { " · $it" } ?: "")
 
 /** `saffron import --run <id> --json`: what happened to each proposal, or why nothing was imported. */
 class RunImport(
@@ -314,7 +320,7 @@ internal fun viewRows(view: RunView?, problem: String?, version: String? = null,
         val n = view.proposals.size
         val node = row("$n proposal${if (n == 1) "" else "s"}: ${view.proposals.count { it.importable }} importable", "Import Run files them here", AllIcons.Vcs.Patch)
         for (p in view.proposals) {
-            val name = "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}"
+            val name = "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}" + (p.platform?.let { " · $it" } ?: "")
             node.add(
                 if (p.importable) row(name, "importable", AllIcons.Actions.Checked)
                 else row(name, "not importable: ${p.reason ?: "no reason given"}", AllIcons.General.Error, tooltipHtml(p.reason)),
@@ -708,7 +714,7 @@ class CiRunsTab(
         result.error?.let { return listOf(DefaultMutableTreeNode(RunNode(it, "", AllIcons.General.Error, tooltipHtml(it)))) }
         val rows = result.warnings.map { DefaultMutableTreeNode(RunNode(it, "", AllIcons.General.Warning, tooltipHtml(it))) }.toMutableList()
         for (p in result.proposals) {
-            val name = if (p.feature.isNotEmpty()) "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}" else p.file
+            val name = importedTitle(p)
             rows += when (p.outcome) {
                 "imported" -> DefaultMutableTreeNode(RunNode(name, "imported: review it in Proposals", AllIcons.Actions.Checked))
                 "unchanged" -> DefaultMutableTreeNode(RunNode(name, p.reason ?: "already pending here", AllIcons.General.Information))

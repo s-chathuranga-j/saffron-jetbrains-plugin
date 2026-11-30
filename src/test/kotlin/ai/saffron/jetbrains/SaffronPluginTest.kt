@@ -353,6 +353,11 @@ class SaffronPluginTest : BasePlatformTestCase() {
             file.writeText("run 2")
             // Every picture is failure.jpg: the copy says whose it is.
             assertEquals("buy-shoes-failure.jpg", copy.name)
+            // A device run's picture is one folder deeper: named by the scenario and the platform, not "ios-failure.jpg".
+            val device = File(shots, "buy-shoes/ios/failure.jpg").apply { parentFile.mkdirs(); writeText("ios run") }
+            assertEquals("buy-shoes-ios-failure.jpg", checkedCopy(device.readBytes(), sha256("ios run"), device, root).name)
+            val android = File(shots, "buy-shoes/android/before-heal.jpg").apply { parentFile.mkdirs(); writeText("android run") }
+            assertEquals("buy-shoes-android-before-heal.jpg", checkedCopy(android.readBytes(), sha256("android run"), android, root).name)
             assertEquals("run 1", copy.readText())
             assertFalse(old.exists())
             assertTrue(recent.exists())
@@ -809,6 +814,113 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertNull(ai.saffron.jetbrains.ui.screenshotOf(requests))
         assertTrue(ai.saffron.jetbrains.ui.hasReplay(requests))
         assertFalse(ai.saffron.jetbrains.ui.hasReplay(emptyList()))
+    }
+
+    fun `test a device row's Open Replay says device runs keep screenshots, not to turn traces on`() {
+        fun note(browser: String?) = ai.saffron.jetbrains.ui.noReplayNote(StatusAttention(scenario = "Buy", browser = browser))
+        assertEquals("No execution trace for \"Buy\". Device runs keep screenshots, not a replay.", note("ios"))
+        assertEquals("No execution trace for \"Buy\". Device runs keep screenshots, not a replay.", note("android"))
+        for (browser in listOf("chromium", null)) assertTrue(note(browser).contains("\"trace\": \"retain-on-failure\""))
+    }
+
+    fun `test an iOS and an Android proposal of one scenario are told apart`() {
+        fun title(file: String) = ai.saffron.jetbrains.ui.proposalTitle(StatusProposal(file = file, feature = "features/shop.saffron", scenario = "Buy"))
+        assertEquals("shop.saffron › Buy · ios", title(".saffron/proposals/shop-saffron/buy.ios.json"))
+        assertEquals("shop.saffron › Buy · android", title(".saffron/proposals/shop-saffron/buy.android.json"))
+        assertEquals("shop.saffron › Buy", title(".saffron/proposals/shop-saffron/buy.json"))
+    }
+
+    fun `test Remove All refuses under a runner before 1_6_0 while @mobile recordings are listed`() {
+        fun orphan(file: String) = ai.saffron.jetbrains.ui.StatusOrphan(file = file)
+        val refusal = "update saffron-ai to 1.6.0 before pruning: it keeps these @mobile recordings"
+        val device = listOf(orphan(".saffron/cache/a-saffron/old.json"), orphan(".saffron/proposals/a-saffron/buy.android.json"))
+        assertEquals(refusal, ai.saffron.jetbrains.ui.olderRunnerPrunes("1.5.1", device))
+        assertEquals(refusal, ai.saffron.jetbrains.ui.olderRunnerPrunes("", device))
+        assertNull(ai.saffron.jetbrains.ui.olderRunnerPrunes("1.6.0", device))
+        assertNull(ai.saffron.jetbrains.ui.olderRunnerPrunes("1.5.1", listOf(orphan(".saffron/cache/a-saffron/old.json"))))
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val log = base.resolve("prune.log")
+        try {
+            val ios = """{"file":".saffron/cache/shop-saffron/buy.ios.json","kind":"cache","feature":"features/shop.saffron","scenario":"Buy","reason":"scenario-gone"}"""
+            standInCases(base, "  status) echo '{\"version\":\"1.5.1\",\"packageInstalled\":true,\"features\":[],\"orphans\":[$ios]}' ;;\n  prune) echo x >> '$log' ;;")
+            val tab = OrphansTab(project, testRootDisposable)
+            val tree = UIUtil.findComponentOfType(tab, Tree::class.java)!!
+            val root = tree.model.root as DefaultMutableTreeNode
+            PlatformTestUtil.waitWithEventsDispatching("the orphan never listed", { root.childCount == 1 }, 60)
+            val toolbar = UIUtil.findComponentOfType(tab.toolbar as JComponent, ActionToolbarImpl::class.java)!!
+            val remove = (toolbar.actionGroup as DefaultActionGroup).childActionsOrStubs.single { it.templateText == "Remove All" }
+            remove.actionPerformed(TestActionEvent.createTestEvent(remove))
+            assertEquals(refusal, UIUtil.findComponentOfType(tab, JBLabel::class.java)!!.text)
+            assertFalse(Files.exists(log))
+        } finally {
+            Files.deleteIfExists(base.resolve("node_modules/.bin/saffron"))
+            Files.deleteIfExists(log)
+        }
+    }
+
+    fun `test an unreadable features folder neither throws nor leaves the status Loading`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val features = base.resolve("features")
+        // No saffron.config.json and no node_modules/saffron-ai: discovery lists the features folder, which threw.
+        if (Files.exists(base.resolve("saffron.config.json")) || Files.exists(base.resolve("node_modules/saffron-ai"))) return
+        try {
+            Files.createDirectories(features)
+            assertTrue(features.toFile().setReadable(false))
+            assertFalse(SaffronProjectScan.isSaffronProject(base.toString()))
+            assertEquals(emptyList<Path>(), ai.saffron.jetbrains.ui.SaffronRoots.discover(base))
+            standInCases(base, """  status) echo '{"version":"1.6.0-unreadable","packageInstalled":true}' ;;""")
+            val service = SaffronStatusService.getInstance(project)
+            service.refresh()
+            PlatformTestUtil.waitWithEventsDispatching("the status never loaded", { service.latest.status?.version == "1.6.0-unreadable" }, 60)
+        } finally {
+            features.toFile().setReadable(true)
+            features.toFile().deleteRecursively()
+            Files.deleteIfExists(base.resolve("node_modules/.bin/saffron"))
+        }
+    }
+
+    fun `test a device proposal's StepSet is not accepted on its own, in the runner's words`() {
+        fun refusal(file: String) = ai.saffron.jetbrains.ui.deviceStepSetRefusal(StatusProposal(file = file, stepSets = listOf("Log in")))
+        assertEquals(
+            "buy.ios.json is a recording made on ios: a mobile proposal's StepSet cannot be accepted on its own yet; accept the whole proposal.",
+            refusal(".saffron/proposals/shop-saffron/buy.ios.json"),
+        )
+        assertNotNull(refusal(".saffron/proposals/shop-saffron/buy.android.json"))
+        assertNull(refusal(".saffron/proposals/shop-saffron/buy.json"))
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val log = base.resolve("accept.log")
+        try {
+            val ios = """{"file":".saffron/proposals/shop-saffron/buy.ios.json","feature":"features/shop.saffron","scenario":"Buy","stepSets":["Log in"]}"""
+            standInCases(base, "  status) echo '{\"packageInstalled\":true,\"proposals\":[$ios]}' ;;\n  accept) echo x >> '$log' ;;")
+            val tab = ProposalsTab(project, testRootDisposable)
+            @Suppress("UNCHECKED_CAST")
+            val list = UIUtil.findComponentOfType(tab, CheckBoxList::class.java) as CheckBoxList<StatusProposal>
+            PlatformTestUtil.waitWithEventsDispatching("the proposal never listed", { list.itemsCount == 1 }, 60)
+            list.setItemSelected(list.getItemAt(0), true)
+            press(tab, "Accept a StepSet's Steps")
+            assertEquals(refusal(".saffron/proposals/shop-saffron/buy.ios.json"), UIUtil.findComponentOfType(tab, JBLabel::class.java)!!.text)
+            assertFalse(Files.exists(log))
+        } finally {
+            Files.deleteIfExists(base.resolve("node_modules/.bin/saffron"))
+            Files.deleteIfExists(log)
+        }
+    }
+
+    fun `test CI proposals and import results name a device proposal's platform`() {
+        val view = Gson().fromJson(
+            """{"bundle":{},"proposals":[{"feature":"features/shop.saffron","scenario":"Buy","importable":true,"platform":"ios"},""" +
+                """{"feature":"features/shop.saffron","scenario":"Buy","importable":true,"platform":"android"},{"feature":"features/shop.saffron","scenario":"Buy","importable":true}]}""",
+            RunView::class.java,
+        )
+        val group = viewRows(view, null).last()
+        assertEquals(listOf("shop.saffron › Buy · ios", "shop.saffron › Buy · android", "shop.saffron › Buy"), (0 until group.childCount).map { group.getChildAt(it).toString() })
+        fun imported(file: String) = ai.saffron.jetbrains.ui.importedTitle(ai.saffron.jetbrains.ui.ImportedOutcome(file = file, feature = "features/shop.saffron", scenario = "Buy"))
+        assertEquals("shop.saffron › Buy · ios", imported(".saffron/proposals/shop-saffron/buy.ios.json"))
+        assertEquals("shop.saffron › Buy · android", imported(".saffron/proposals/shop-saffron/buy.android.json"))
+        assertEquals("shop.saffron › Buy", imported(".saffron/proposals/shop-saffron/buy.json"))
     }
 
     fun `test Open Trace names the example row and passes --max-download only to report`() {

@@ -94,7 +94,8 @@ object SaffronProjectScan {
         if (Files.isDirectory(base.resolve("node_modules/saffron-ai"))) return true
         // .saffron only: a features/ folder of .feature files is any Cucumber or Behat project.
         val features = base.resolve("features")
-        return Files.isDirectory(features) && Files.list(features).use { s -> s.anyMatch { it.extension == "saffron" } }
+        // An unreadable folder is no sign of a Saffron project; Files.list threw, out of every caller of discover.
+        return Files.isDirectory(features) && runCatching { Files.list(features).use { s -> s.anyMatch { it.extension == "saffron" } } }.getOrDefault(false)
     }
 
     /**

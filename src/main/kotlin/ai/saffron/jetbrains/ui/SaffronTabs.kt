@@ -171,6 +171,18 @@ abstract class StatusTab(protected val project: Project, parent: Disposable) : S
     }
 }
 
+/** A proposal's row title; an iOS and an Android proposal of one scenario (saffron-ai 1.6.0) are told apart by their platform. */
+/**
+ * Why Accept a StepSet's Steps refuses [p], in saffron-ai 1.6.0's words (src/cache/proposals.ts acceptStepSet): a
+ * proposal recorded on a device would seed browser and API steps with taps. Null when it may be filed.
+ */
+internal fun deviceStepSetRefusal(p: StatusProposal): String? = devicePlatform(p.file)?.let {
+    "${p.file.replace('\\', '/').substringAfterLast('/')} is a recording made on $it: a mobile proposal's StepSet cannot be accepted on its own yet; accept the whole proposal."
+}
+
+internal fun proposalTitle(p: StatusProposal): String =
+    "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}" + (devicePlatform(p.file)?.let { " · $it" } ?: "")
+
 /** Pending proposals: tick, read the narrative, accept or reject. */
 class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, parent) {
 
@@ -266,7 +278,7 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
             }
             val state = (if (p.stale != null) "STALE · $verified" else "${p.mode} · $verified") + (p.importedFrom?.let { " · ${it.label}" } ?: "") +
                 (if (p.heldFromAcceptAll) " · held from Accept All" else "")
-            list.addItem(p, "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}   $state", p.target in ticked)
+            list.addItem(p, "${proposalTitle(p)}   $state", p.target in ticked)
         }
         if (items.isEmpty()) details.text = ""
         items.indexOfFirst { it.target == reading }.takeIf { it >= 0 }?.let { list.selectedIndex = it }
@@ -354,6 +366,10 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
             return
         }
         val p = selected[0]
+        deviceStepSetRefusal(p)?.let {
+            note.text = it
+            return
+        }
         val sets = p.stepSets.orEmpty()
         if (sets.isEmpty()) {
             note.text = "That proposal recorded no StepSet's steps (or this saffron-ai does not list them: update saffron-ai)."

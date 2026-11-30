@@ -217,7 +217,10 @@ fun checkedCopy(bytes: ByteArray, sha256: String, original: java.io.File, root: 
     // Touched first, so another open pruning at the same moment keeps it.
     val now = System.currentTimeMillis()
     dir.setLastModified(now)
-    val copy = java.io.File(dir, listOfNotNull(original.parentFile?.name, original.name).joinToString("-"))
+    // A device run's pictures sit one folder deeper (<scenario>/ios/failure.jpg): named by the scenario and the platform.
+    val parent = original.parentFile
+    val owner = if (parent?.name == "ios" || parent?.name == "android") listOfNotNull(parent.parentFile?.name, parent.name) else listOfNotNull(parent?.name)
+    val copy = java.io.File(dir, (owner + original.name).joinToString("-"))
     copy.writeBytes(bytes)
     root.listFiles()?.filter { it != dir && it.lastModified() < now - COPY_LIFETIME_MS }?.forEach { it.deleteRecursively() }
     return copy
@@ -530,6 +533,9 @@ internal class ProcessTracker(parent: Disposable) {
         }
     }
 }
+
+/** The platform of a saffron-ai 1.6.0 device recording or proposal (<scenario>.ios.json); a runner slug holds no dot (src/cache/store.ts). */
+internal fun devicePlatform(file: String): String? = Regex("\\.(ios|android)\\.json$").find(file)?.groupValues?.get(1)
 
 /** Whether a runner version ("0.9.1", "0.10.0-beta.1") is at least major.minor.patch. */
 fun runnerAtLeast(version: String, major: Int, minor: Int, patch: Int): Boolean {

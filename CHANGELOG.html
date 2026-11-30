@@ -1,3 +1,12 @@
+<h3>Unreleased</h3>
+<ul>
+  <li>Under saffron-ai older than 1.6.0, Remove All in the Orphans tab refuses while the list holds a 1.6.0 @mobile recording or proposal (<code>&lt;scenario&gt;.ios.json</code>, <code>.android.json</code>): that runner lists them as orphans and its prune deletes them. It says to update saffron-ai to 1.6.0 first.</li>
+  <li>An iOS and an Android proposal of one scenario are told apart in the Proposals tab, with <code>· ios</code> or <code>· android</code> after the scenario. So are a CI run's proposals in CI Runs, and the rows Import Run lists.</li>
+  <li>Accept a StepSet's Steps on a proposal recorded on a device says, in saffron-ai 1.6.0's words, that its StepSet cannot be accepted on its own yet and to accept the whole proposal, instead of running a command the runner refuses.</li>
+  <li>Open Replay on a red device row (iOS or Android) says device runs keep screenshots, not a replay, instead of advising a trace setting that would change nothing.</li>
+  <li>A device run's screenshot opens in an editor tab named by its scenario and platform (<code>buy-shoes-ios-failure.jpg</code>), not <code>ios-failure.jpg</code>.</li>
+  <li>A <code>features</code> folder the IDE cannot read no longer leaves every tab on Loading… for good: the status loads, and the tool window and the startup check carry on past it.</li>
+</ul>
 <h3>0.8.6</h3>
 <ul>
   <li>Under the Saffron Free Use License 1.1, as saffron-ai 1.5.1 is.</li>

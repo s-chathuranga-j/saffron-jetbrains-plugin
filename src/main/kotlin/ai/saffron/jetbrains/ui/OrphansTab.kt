@@ -32,6 +32,15 @@ private class OrphanRow(
 }
 
 /**
+ * Why Remove All refuses: a runner before 1.6.0 lists the @mobile recordings and proposals 1.6.0 writes
+ * (<scenario>.ios.json, .android.json) as orphans, and its prune deletes them. Null when pruning is safe.
+ */
+internal fun olderRunnerPrunes(version: String, orphans: List<StatusOrphan>): String? =
+    if (!runnerAtLeast(version, 1, 6, 0) && orphans.any { devicePlatform(it.file) != null })
+        "update saffron-ai to 1.6.0 before pruning: it keeps these @mobile recordings"
+    else null
+
+/**
  * Recordings no scenario owns any more.
  *
  * Deleting a scenario, or its whole feature file, leaves the recording
@@ -45,6 +54,7 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
     private val model = DefaultTreeModel(root)
     private var count = 0
     private var unknown: String? = null
+    private var olderRunner: String? = null
     private val tree = Tree(model).apply {
         accessibleContext.accessibleName = "Orphaned recordings"
         isRootVisible = false
@@ -80,6 +90,7 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
         root.removeAllChildren()
         count = 0
         unknown = null
+        olderRunner = null
         if (status == null) {
             // Loading, or unavailable: nothing is known, so nothing is claimed and Remove All refuses. It said every
             // recording belongs to a scenario while the status could not load (found in review).
@@ -99,6 +110,7 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
             return
         }
         count = orphans.size
+        olderRunner = olderRunnerPrunes(status.version, orphans)
         val scan = status.orphanScan
         if (scan == null) {
             // An older runner's scan stops on a file it cannot read: an empty list then says nothing.
@@ -170,6 +182,10 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
     private fun prune() {
         if (unknown != null) {
             note.text = unknown
+            return
+        }
+        olderRunner?.let {
+            note.text = it
             return
         }
         if (count == 0) {

@@ -84,6 +84,11 @@ internal fun screenshotOf(evidence: List<StatusEvidence>): StatusEvidence? =
 internal fun hasReplay(evidence: List<StatusEvidence>): Boolean =
     evidence.any { it.kind == "trace" || it.kind == "requests" }
 
+/** Why a row has no replay. A device run (saffron-ai 1.6.0, browser "ios" or "android") writes no trace, whatever the config says. */
+internal fun noReplayNote(a: StatusAttention): String =
+    if (a.browser == "ios" || a.browser == "android") "No execution trace for \"${a.scenario}\". Device runs keep screenshots, not a replay."
+    else "No execution trace for \"${a.scenario}\". Open Replay needs saffron-ai 0.9.0 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
+
 /**
  * Reads, checks and copies a row's picture, then finds the copy in the VFS.
  * Disk work that takes long enough on a WSL path or a network share, with a
@@ -420,7 +425,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         if (a != null && !hasReplay(a.evidence)) {
             // An older runner has no trace setting, so following the second
             // half alone would bring this same message back.
-            note.text = "No execution trace for \"${a.scenario}\". Open Replay needs saffron-ai 0.9.0 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
+            note.text = noReplayNote(a)
             return false
         }
         clearNote()
