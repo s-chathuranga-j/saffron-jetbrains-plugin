@@ -180,6 +180,21 @@ internal fun deviceStepSetRefusal(p: StatusProposal): String? = devicePlatform(p
     "${p.file.replace('\\', '/').substringAfterLast('/')} is a recording made on $it: a mobile proposal's StepSet cannot be accepted on its own yet; accept the whole proposal."
 }
 
+/** Why Accept Selected refuses [selected]: a stale proposal can only be rejected, as the runner's review page has it. */
+internal fun staleRefusal(selected: List<StatusProposal>): String? = selected.filter { it.stale != null }.takeIf { it.isNotEmpty() }?.let { stale ->
+    "Not accepted: ${stale.joinToString(", ") { proposalTitle(it) }} ${if (stale.size == 1) "is" else "are"} STALE and can only be rejected. Untick ${if (stale.size == 1) "it" else "them"}, or run the scenario again for a fresh proposal."
+}
+
+/** What Accept Selected asks first when a ticked proposal is not verified (unverified, not checked) or failed another row, as the runner's review page asks. */
+internal fun unprovenQuestion(selected: List<StatusProposal>): String? =
+    selected.filter { it.verified != true || !it.failedRows.isNullOrEmpty() }.takeIf { it.isNotEmpty() }?.let { unproven ->
+        "${unproven.joinToString("\n") { p -> proposalTitle(p) + ": " + if (!p.failedRows.isNullOrEmpty()) "its proof failed ${p.failedRows.joinToString(", ")}." else "not verified by a proof replay." }}\n\nAccept ${if (unproven.size == 1) "it" else "them"} anyway?"
+    }
+
+/** What Reject Selected asks first, in the runner's review page's words. */
+internal fun rejectQuestion(selected: List<StatusProposal>): String =
+    "Reject ${if (selected.size == 1) proposalTitle(selected[0]) else "${selected.size} proposals"}? ${if (selected.size == 1) "The proposal is" else "They are"} deleted, and a later run with the agent records or heals the scenario again."
+
 internal fun proposalTitle(p: StatusProposal): String =
     "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}" + (devicePlatform(p.file)?.let { " · $it" } ?: "")
 
@@ -221,6 +236,17 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
 
     private fun diffKey(p: StatusProposal) = "${p.file}|${p.createdAt}"
 
+    /** Set while [render] refills the list: its selection changes are not the reviewer's. */
+    private var rendering = false
+
+    /** Asks [question] with a [yes] button and Cancel; tests stand in for the dialog. */
+    internal var confirm: (question: String, title: String, yes: String) -> Boolean = { question, title, yes ->
+        Messages.showYesNoDialog(project, question, title, yes, "Cancel", Messages.getWarningIcon()) == Messages.YES
+    }
+
+    /** Starts Accept or Reject Selected; tests stand in for the run. */
+    internal var execute: (String, (ai.saffron.jetbrains.run.SaffronRunConfiguration) -> Unit) -> Unit = { name, configure -> SaffronRunner.execute(project, name, configure) }
+
     /** `saffron diff` for a proposal file; built off the UI thread (it reads the disk and starts a process). */
     internal var diffCommand: (String, String) -> GeneralCommandLine = { base, file -> SaffronCommand.base(base).withParameters("diff", file) }
 
@@ -236,6 +262,8 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
             action("Refresh", "Reload the status", AllIcons.Actions.Refresh) { refreshStatus() },
         )
         list.addListSelectionListener {
+            // A reload's own selection changes: render keeps the pane as it is.
+            if (rendering) return@addListSelectionListener
             val i = list.selectedIndex
             val selected = if (i >= 0) list.getItemAt(i) else null
             details.text = describe(selected)
@@ -261,7 +289,8 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
         // under the same name comes back unticked, unseen.
         val ticked = ticked().map { it.target }.toSet()
         // So does the selection, the proposal being read: a reload emptied the details pane (found in review).
-        val reading = list.selectedIndex.takeIf { it >= 0 }?.let { list.getItemAt(it)?.target }
+        val readingItem = list.selectedIndex.takeIf { it >= 0 }?.let { list.getItemAt(it) }
+        val reading = readingItem?.target
         items = status?.proposals ?: emptyList()
         // No status (loading, or unavailable) says nothing about what is pending (found in review).
         list.setEmptyText(if (status == null) "Loading…" else "No proposals pending review")
@@ -269,6 +298,28 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
         // too (an accept, a pull), so a refresh invalidates every diff.
         generation++
         diffs.clear()
+        rendering = true
+        try {
+            fill(ticked)
+            items.indexOfFirst { it.target == reading }.takeIf { it >= 0 }?.let { list.selectedIndex = it }
+        } finally {
+            rendering = false
+        }
+        val selected = list.selectedIndex.takeIf { it >= 0 }?.let { list.getItemAt(it) }
+        if (selected == null) {
+            details.text = ""
+        } else {
+            // The same proposal still read: its text and scroll position stay, and its diff loads again (the committed
+            // cache may have changed), replacing the text only when it reads differently (found in review).
+            if (readingItem == null || diffKey(readingItem) != diffKey(selected)) {
+                details.text = describe(selected)
+                details.caretPosition = 0
+            }
+            loadDiff(selected)
+        }
+    }
+
+    private fun fill(ticked: Set<String>) {
         list.clear()
         for (p in items) {
             val verified = when (p.verified) {
@@ -280,8 +331,6 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
                 (if (p.heldFromAcceptAll) " · held from Accept All" else "")
             list.addItem(p, "${proposalTitle(p)}   $state", p.target in ticked)
         }
-        if (items.isEmpty()) details.text = ""
-        items.indexOfFirst { it.target == reading }.takeIf { it >= 0 }?.let { list.selectedIndex = it }
     }
 
     private fun ticked(): List<StatusProposal> = items.filter { list.isItemSelected(it) }
@@ -299,8 +348,7 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
         diffLoading?.cancel()
         diffLoading = null
         diffs[key]?.let { cached ->
-            details.text = describe(proposal, cached) + cached
-            details.caretPosition = 0
+            show(describe(proposal, cached) + cached)
             return
         }
         val base = projectRoot.toString()
@@ -334,12 +382,16 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
                 if (loadedFor != generation) return@invokeLater
                 diffs[key] = text
                 val selected = if (list.selectedIndex >= 0) list.getItemAt(list.selectedIndex) else null
-                if (selected != null && diffKey(selected) == key) {
-                    details.text = describe(selected, text) + text
-                    details.caretPosition = 0
-                }
+                if (selected != null && diffKey(selected) == key) show(describe(selected, text) + text)
             }, project.disposed)
         }
+    }
+
+    /** [text] in the details pane, from its top; the pane as it is, scroll position kept, when it already reads so. */
+    private fun show(text: String) {
+        if (details.text == text) return
+        details.text = text
+        details.caretPosition = 0
     }
 
     /**
@@ -347,12 +399,18 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
      * blank paths mean `--all` to the runner, so this used to accept every
      * proposal when the reviewer had ticked none of them.
      */
-    private fun act(command: String, selected: List<StatusProposal>) {
+    internal fun act(command: String, selected: List<StatusProposal>) {
         if (selected.isEmpty()) {
             note.text = "Tick the proposals to $command first, or use Accept All."
             return
         }
-        SaffronRunner.execute(project, "Saffron: $command ${selected.size} proposal(s)") {
+        // As the runner's review page decides: a stale proposal can only be rejected, an unproven one is accepted only
+        // when confirmed, and a reject, which deletes the proposal, is confirmed too (found in review).
+        if (command == "accept") {
+            staleRefusal(selected)?.let { note.text = it; return }
+            unprovenQuestion(selected)?.let { if (!confirm(it, "Accept Unverified Proposals", "Accept Anyway")) return }
+        } else if (!confirm(rejectQuestion(selected), "Reject Proposals", "Reject")) return
+        execute("Saffron: $command ${selected.size} proposal(s)") {
             it.command = command
             it.paths = SaffronCommand.joinPaths(selected.map { p -> p.target })
         }

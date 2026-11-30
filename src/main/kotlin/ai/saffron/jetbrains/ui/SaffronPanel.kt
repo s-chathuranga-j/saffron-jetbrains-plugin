@@ -114,8 +114,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
                             // A nested project's config too, and a folder deleted, moved or renamed that may hold one (found in review).
                             // A folder created or copied in too: the VFS reports a new folder alone, never the feature files in it (found in review).
                             (e.path.endsWith("/saffron.config.json") || ((e is VFileDeleteEvent || e is VFileMoveEvent || e is VFilePropertyChangeEvent || e is VFileCopyEvent) && e.file?.isDirectory == true) || (e is VFileCreateEvent && e.isDirectory) || e.path.endsWith(".saffron") || e.path.endsWith(".feature") || e.path.contains("/.saffron/")) &&
-                            // An import's download, there for a moment: the import's own writes reload.
-                            !e.path.contains("/.saffron/reports/run-download-")
+                            !runOutput(e.path)
                     }
                 ) scheduleRefresh()
             }
@@ -333,4 +332,16 @@ internal fun fileLabel(f: SaffronFile, broken: Boolean): String = when {
     f.isLibrary -> "${f.relativePath}   (step sets only)"
     f.scenarios == 1 -> "${f.relativePath}   1 scenario"
     else -> "${f.relativePath}   ${f.scenarios} scenarios"
+}
+
+/**
+ * What a run or an import writes under `.saffron/` that no status reads: screenshots and traces (`artifacts/`), the
+ * run history (`history.jsonl`), coverage, and report files other than the JSON beside `latest.json` (the HTML
+ * report, an import's download). A run's end reloads the status anyway; each of these reloading it too ran
+ * `saffron status` over and over during a run (found in review).
+ */
+internal fun runOutput(path: String): Boolean {
+    val inside = path.substringAfterLast("/.saffron/", "").takeIf { path.contains("/.saffron/") } ?: return false
+    return inside.startsWith("artifacts") || inside.startsWith("coverage") || inside.startsWith("history") ||
+        (inside.startsWith("reports/") && (inside.removePrefix("reports/").contains('/') || !inside.endsWith(".json") || inside.startsWith("reports/run-download-")))
 }

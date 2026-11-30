@@ -61,6 +61,10 @@ class SaffronRunConfiguration(project: Project, factory: ConfigurationFactory, n
         get() = options.scenarioIndex
         set(value) { options.scenarioIndex = value }
 
+    /** A tool window action it asked about (an accept, reject, prune, export or eject): it launches once. Never saved. */
+    @Transient var once = false
+    @Transient internal var launched = false
+
     /** Null when blank: the IDE project directory. */
     var workingDirectory: String?
         get() = options.workingDirectory?.takeIf { it.isNotBlank() }

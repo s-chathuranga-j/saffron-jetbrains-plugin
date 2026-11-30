@@ -14,7 +14,11 @@ class SaffronCommandLineState(
 
     override fun startProcess(): ProcessHandler {
         if (!SaffronCommand.trusted(configuration.project)) throw ExecutionException("Trust the project to run Saffron")
+        if (!SaffronRunner.mayLaunch(configuration)) {
+            throw ExecutionException("A Saffron accept, reject, prune, export or eject runs once: start it again from the Saffron tool window, which asks first.")
+        }
         val handler = KillableColoredProcessHandler(SaffronCommand.forConfiguration(configuration))
+        SaffronRunner.launched(configuration, handler)
         ProcessTerminatedListener.attach(handler)
         return handler
     }

@@ -20,6 +20,9 @@
         <!-- Starts the server for files already open once a Saffron project appears (SAF-207). -->
         <listener class="ai.saffron.jetbrains.SaffronLanguageServerStarter"
                   topic="ai.saffron.jetbrains.ui.RootsListener"/>
+        <!-- Restarts a running server once saffron-ai is installed where it ran npx. -->
+        <listener class="ai.saffron.jetbrains.SaffronLanguageServerStarter"
+                  topic="ai.saffron.jetbrains.ui.StatusListener"/>
     </projectListeners>
     <actions>
         <!-- A Run lens from saffron lsp: LSP4IJ runs the action named after the lens's command. -->

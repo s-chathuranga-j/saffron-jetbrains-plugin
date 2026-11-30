@@ -107,6 +107,22 @@ object SaffronScenarioRun {
         c.paths = SaffronCommand.joinPaths(listOf("$file:${line + 1}"))
     }
 
+    /**
+     * [target] with no `%` for cmd.exe to expand: a `file:name` target whose name holds one becomes `file:LINE`, the
+     * line of the first scenario of that name in the file on disk, which is the one the runner's name selector
+     * takes. Any other target is returned as it is. Reads the disk.
+     */
+    fun percentFree(root: String, target: String): String {
+        val file = fileOf(target).takeIf { it != target } ?: return target
+        val name = target.removePrefix("$file:")
+        if ('%' !in name) return target
+        val text = runCatching { String(Files.readAllBytes(Path.of(root).resolve(file)), Charsets.UTF_8) }.getOrNull()
+            ?: throw ExecutionException("Scenario '$name' cannot be run on Windows by its name, and $file cannot be read to find its line.")
+        val line = text.lines().let { lines -> headings(lines, lines.size - 1).firstOrNull { it.second == name }?.first }
+            ?: throw ExecutionException("Scenario '$name' is no longer in $file: run it again from the editor.")
+        return "$file:${line + 1}"
+    }
+
     /** The runner's own rule for the part after the file: digits, colon-separated, are lines. */
     private val LINES = Regex("\\d+(:\\d+)*")
 

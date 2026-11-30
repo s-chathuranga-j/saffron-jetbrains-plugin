@@ -2,7 +2,7 @@ package ai.saffron.jetbrains.run
 
 import ai.saffron.jetbrains.ui.FEATURE_EXTENSIONS
 import ai.saffron.jetbrains.ui.SaffronProjectScan
-import ai.saffron.jetbrains.ui.SaffronRoots
+import ai.saffron.jetbrains.ui.runnerAtLeast
 import ai.saffron.jetbrains.ui.SaffronStatusService
 import com.intellij.execution.actions.ConfigurationContext
 import com.intellij.execution.actions.LazyRunConfigurationProducer
@@ -15,7 +15,6 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -80,15 +79,17 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
     private fun target(context: ConfigurationContext): Pair<VirtualFile, String>? {
         val file = context.location?.virtualFile ?: return null
         if (!file.isDirectory && file.extension !in FEATURE_EXTENSIONS) return null
-        val base = context.project.basePath ?: return null
-        val roots = SaffronStatusService.getInstance(context.project).roots
-        val path = Path.of(file.path)
-        // rootFor starts at the parent, so a folder is given as a child of itself.
-        val root = SaffronRoots.rootFor(if (file.isDirectory) path.resolve("_") else path, Path.of(base))
-        if (!Files.exists(root.resolve("saffron.config.json")) && root !in roots) return null
+        val service = SaffronStatusService.getInstance(context.project)
+        // The discovered projects and their test folders, never the disk: a context is evaluated on the UI thread
+        // too, and a WSL path or a network share froze it (found in review).
+        val roots = service.roots
+        val path = Path.of(file.path).toAbsolutePath().normalize()
+        // The innermost project holding the file, as the runner's own config lookup finds it.
+        val root = roots.filter { path.startsWith(it.toAbsolutePath().normalize()) }.maxByOrNull { it.nameCount } ?: return null
+        val features = service.featuresDirs[root] ?: return null
         // The project itself, or what is in its test folder: Cucumber files elsewhere are not Saffron's.
-        if (path.normalize() != root.toAbsolutePath().normalize() && !SaffronProjectScan.inFeaturesDir(root, path)) return null
-        if (file.isDirectory && (roots.any { it != root && it.startsWith(path) } || !containsSaffronFiles(walked(file, path, root)))) return null
+        if (path != root.toAbsolutePath().normalize() && !SaffronProjectScan.inTestFolder(features, path)) return null
+        if (file.isDirectory && (roots.any { it != root && it.startsWith(path) } || !containsSaffronFiles(walked(file, path, root, features)))) return null
         return file to FileUtil.toSystemIndependentName(root.toString())
     }
 
@@ -96,12 +97,10 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
      * The folder the runner walks for [dir]: the project root runs its test folder, so that
      * folder is looked in, never the whole root with its build, target and .gradle folders.
      */
-    private fun walked(dir: VirtualFile, path: Path, root: Path): VirtualFile? {
-        if (path.normalize() != root.toAbsolutePath().normalize()) return dir
-        val features = SaffronProjectScan.featuresDir(root)
+    private fun walked(dir: VirtualFile, path: Path, root: Path, features: Path): VirtualFile? {
+        if (path != root.toAbsolutePath().normalize()) return dir
         // Where a linked test folder really is: its files are walked, as the runner walks them.
-        val real = runCatching { features.toRealPath() }.getOrNull() ?: return null
-        return LocalFileSystem.getInstance().findFileByNioFile(real)
+        return LocalFileSystem.getInstance().findFileByNioFile(features)?.canonicalFile
     }
 
     /** The target's paths, or the one scenario's `file:name` (`file:line` for a name the file has twice). */
@@ -123,7 +122,18 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
         if (FileDocumentManager.getInstance().getFile(editor.document) != target) return null
         val text = editor.document.immutableCharSequence
         val (name, line) = SaffronScenarioRun.scenarioAt(text, editor.caretModel.logicalPosition.line) ?: return null
-        return Caret(name, line, SaffronScenarioRun.named(text, name) > 1, SaffronScenarioRun.indexAt(text, name, line)).takeIf { SaffronScenarioRun.runnerRunsScenarios(root) }
+        return Caret(name, line, SaffronScenarioRun.named(text, name) > 1, SaffronScenarioRun.indexAt(text, name, line)).takeIf { runsScenarios(context, root) }
+    }
+
+    /**
+     * Whether the runner of [root] takes `file:name` targets (saffron-ai 0.9.8), from the version its last status
+     * gave, never the disk. A project whose status is not loaded (another nested one) is taken to: that runner is
+     * years old.
+     */
+    private fun runsScenarios(context: ConfigurationContext, root: String): Boolean {
+        val latest = SaffronStatusService.getInstance(context.project).latest
+        val version = latest.status?.version?.takeIf { it.isNotBlank() && latest.root?.let { FileUtil.toSystemIndependentName(it.toString()) } == root } ?: return true
+        return runnerAtLeast(version, 0, 9, 8)
     }
 
     /** The target relative to the root; nothing when it IS the root (blank runs every feature file there). */

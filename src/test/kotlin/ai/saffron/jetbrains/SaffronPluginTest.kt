@@ -543,8 +543,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
             Files.writeString(bin, "#!/bin/sh\necho \"\$*\" >> '$log'\ncase \"\$1\" in\n  runs) cat '$runs' ;;\n  import) cat '$imported'; exit 1 ;;\n  *) cat '$status' ;;\nesac\n")
             bin.toFile().setExecutable(true)
 
-            val tab = CiRunsTab(project, testRootDisposable)
+            // Shown while it lists (a hidden tab lists nothing), hidden once a run is selected: a shown tab would load
+            // that run's results too, and this test is about the list and the import.
+            var shownTree: Tree? = null
+            val tab = CiRunsTab(project, testRootDisposable, visible = { shownTree?.selectionPath == null })
             val tree = UIUtil.findComponentOfType(tab, Tree::class.java)!!
+            shownTree = tree
             fun runRows() = (0 until tree.model.getChildCount(tree.model.root)).map { tree.model.getChild(tree.model.root, it) as DefaultMutableTreeNode }
             fun detail(node: DefaultMutableTreeNode) = (node.userObject as RunNode).detail
             PlatformTestUtil.waitWithEventsDispatching("the runs never loaded", { runRows().size == 2 }, 60)
@@ -638,7 +642,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         val base = Path.of(project.basePath!!)
         try {
             standIn(base, """echo '{"provider":"github","problem":{"kind":"signed-out","message":"Run gh auth login"}}'; exit 1""")
-            val tab = CiRunsTab(project, testRootDisposable)
+            val tab = CiRunsTab(project, testRootDisposable, visible = { true })
             fun row() = runRows(tab).singleOrNull()?.userObject as? RunNode
             PlatformTestUtil.waitWithEventsDispatching("no problem row", { row()?.label == "Not signed in" }, 60)
             assertEquals("Run gh auth login", row()!!.detail)
@@ -674,7 +678,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         try {
             standIn(base, """echo '{"provider":"github","runs":[{"id":"7","name":"e2e","number":"7","status":"completed","conclusion":"success"}]}'""")
             var trust = false
-            val tab = CiRunsTab(project, testRootDisposable) { trust }
+            val tab = CiRunsTab(project, testRootDisposable, visible = { true }) { trust }
             val tree = UIUtil.findComponentOfType(tab, Tree::class.java)!!
             assertEquals(SaffronStatusService.UNTRUSTED, tree.emptyText.text)
             press(tab, "Import Run")
@@ -982,10 +986,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
                 "  runs) $runs ;;\n  report) echo \"\$*\" >> '$log'; case \"\$*\" in *'--max-download 6 '*) cat '$results' ;;" +
                     " *) echo '{\"error\":\"too large\",\"kind\":\"too-large\",\"sizeBytes\":5000000}'; exit 2 ;; esac ;;",
             )
-            var shown = false
+            // Listed while shown (a hidden tab lists nothing), then hidden.
+            var shown = true
             val tab = CiRunsTab(project, testRootDisposable, visible = { shown })
             val tree = UIUtil.findComponentOfType(tab, Tree::class.java)!!
             PlatformTestUtil.waitWithEventsDispatching("never listed", { runRows(tab).map { it.toString() } == listOf("e2e #7") }, 60)
+            shown = false
             // Hidden: selecting a run loads nothing.
             tree.selectionPath = TreePath(runRows(tab)[0].path)
             val until = System.currentTimeMillis() + 1_000
@@ -1069,8 +1075,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
             // b answers slowly: a later choice of a must not be overwritten by it.
             standIn(b, "sleep 3; " + runs("b"))
             service.choose(a)
-            val tab = CiRunsTab(project, testRootDisposable)
+            // Shown while it lists (a hidden tab lists nothing), hidden once a run is selected: a shown tab would load
+            // that run's results too, and this test is about the list and the import.
+            var shownTree: Tree? = null
+            val tab = CiRunsTab(project, testRootDisposable, visible = { shownTree?.selectionPath == null })
             val tree = UIUtil.findComponentOfType(tab, Tree::class.java)!!
+            shownTree = tree
             fun names() = runRows(tab).map { it.toString() }
             PlatformTestUtil.waitWithEventsDispatching("a never listed", { names() == listOf("a #1") }, 60)
             tree.selectionPath = TreePath(runRows(tab)[0].path)
@@ -1111,7 +1121,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
             val log = c.resolve("runs.log")
             standIn(c, """echo x >> '$log'; echo '{"provider":"github","runs":[]}'""")
             service.choose(c)
-            CiRunsTab(project, testRootDisposable)
+            CiRunsTab(project, testRootDisposable, visible = { true })
             PlatformTestUtil.waitWithEventsDispatching("never listed", { Files.exists(log) && Files.readAllLines(log).size == 1 }, 60)
             // The tab finds and watches HEAD off the EDT.
             val head = c.resolve(".git/HEAD")
@@ -1332,8 +1342,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
             standInCases(a, "  runs) $runs ;;\n  import) echo x >> '$log'; sleep 3; echo '{\"proposals\":[]}' ;;")
             standIn(b, """echo '{"provider":"github","runs":[]}'""")
             service.choose(a)
-            val tab = CiRunsTab(project, testRootDisposable)
+            // Shown while it lists (a hidden tab lists nothing), hidden once a run is selected: a shown tab would load
+            // that run's results too, and this test is about the list and the import.
+            var shownTree: Tree? = null
+            val tab = CiRunsTab(project, testRootDisposable, visible = { shownTree?.selectionPath == null })
             val tree = UIUtil.findComponentOfType(tab, Tree::class.java)!!
+            shownTree = tree
             fun names() = runRows(tab).map { it.toString() }
             PlatformTestUtil.waitWithEventsDispatching("a never listed", { names() == listOf("a #1") }, 60)
             tree.selectionPath = TreePath(runRows(tab)[0].path)
@@ -1365,7 +1379,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         try {
             // Each list names itself by how many came before it.
             standIn(base, """echo x >> '$log'; n=${'$'}(wc -l < '$log' | tr -d ' '); sleep 2; echo '{"provider":"github","runs":[{"id":"1","name":"r'${'$'}n'","number":"1","status":"completed"}]}'""")
-            val tab = CiRunsTab(project, testRootDisposable)
+            val tab = CiRunsTab(project, testRootDisposable, visible = { true })
             PlatformTestUtil.waitWithEventsDispatching("the first list never started", { Files.exists(log) }, 30)
             press(tab, "Refresh")
             press(tab, "Refresh")
@@ -1388,7 +1402,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         Disposer.register(testRootDisposable, closed)
         try {
             standIn(base, "echo ${'$'}${'$'} > '$pid'; exec sleep 60")
-            CiRunsTab(project, closed)
+            CiRunsTab(project, closed, visible = { true })
             PlatformTestUtil.waitWithEventsDispatching("saffron runs never started", { Files.exists(pid) && Files.readString(pid).isNotBlank() }, 30)
             val process = ProcessHandle.of(Files.readString(pid).trim().toLong()).get()
             Disposer.dispose(closed)
@@ -2254,5 +2268,191 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals("Log in", root.getChildAt(0).getChildAt(0).toString())
             assertEquals("w.json", root.getChildAt(1).getChildAt(0).toString())
         } finally { Files.deleteIfExists(base.resolve("node_modules/.bin/saffron")) }
+    }
+
+    // Review 2026-11-30: Accept Selected accepted unverified and row-failing proposals unasked, Reject Selected deleted
+    // unasked, and a STALE row could be ticked and accepted.
+    fun `test Accept Selected asks before an unproven proposal, refuses a stale one, and Reject asks first`() {
+        val tab = ProposalsTab(project, testRootDisposable)
+        val asked = mutableListOf<String>()
+        val ran = mutableListOf<String>()
+        var answer = false
+        tab.confirm = { question, _, _ -> asked += question; answer }
+        tab.execute = { name, configure ->
+            val c = ai.saffron.jetbrains.run.SaffronRunner.prepare(project, name, configure).configuration as ai.saffron.jetbrains.run.SaffronRunConfiguration
+            ran += "${c.command} ${c.paths}"
+        }
+        val proven = StatusProposal(file = ".saffron/proposals/a/ok.json", feature = "features/a.saffron", scenario = "Ok", verified = true, revision = "r1")
+        val unverified = StatusProposal(file = ".saffron/proposals/a/u.json", feature = "features/a.saffron", scenario = "U", verified = false, revision = "r2")
+        val unchecked = StatusProposal(file = ".saffron/proposals/a/n.json", feature = "features/a.saffron", scenario = "N", verified = null, revision = "r3")
+        val rowFails = StatusProposal(file = ".saffron/proposals/a/r.json", feature = "features/a.saffron", scenario = "R", verified = true, failedRows = listOf("example 2"), revision = "r4")
+        val stale = StatusProposal(file = ".saffron/proposals/a/s.json", feature = "features/a.saffron", scenario = "S", verified = true, stale = "the scenario changed", revision = "r5")
+        try {
+            // A verified proposal is accepted without a question.
+            tab.act("accept", listOf(proven))
+            assertEquals(emptyList<String>(), asked)
+            assertEquals(1, ran.size)
+            // Unverified, not checked or failing a row: asked once, and declining accepts nothing.
+            tab.act("accept", listOf(proven, unverified, unchecked, rowFails))
+            assertEquals(1, asked.size)
+            assertTrue(asked[0], asked[0].contains("a.saffron › U") && asked[0].contains("a.saffron › N") && asked[0].contains("failed example 2") && !asked[0].contains("› Ok"))
+            assertEquals(1, ran.size)
+            answer = true
+            tab.act("accept", listOf(unverified))
+            assertEquals(2, ran.size)
+            // A stale proposal is never accepted, and nothing is asked: it can only be rejected.
+            asked.clear()
+            tab.act("accept", listOf(proven, stale))
+            assertEquals(emptyList<String>(), asked)
+            assertEquals(2, ran.size)
+            // A reject asks first, stale ones too.
+            answer = false
+            tab.act("reject", listOf(stale))
+            assertEquals(1, asked.size)
+            assertTrue(asked[0], asked[0].startsWith("Reject a.saffron › S?"))
+            assertEquals(2, ran.size)
+            answer = true
+            tab.act("reject", listOf(stale))
+            assertEquals("reject ${stale.target}", ran.last())
+        } finally {
+            val runManager = com.intellij.execution.RunManager.getInstance(project)
+            runManager.getConfigurationSettingsList(ai.saffron.jetbrains.run.SaffronConfigurationType.INSTANCE).forEach(runManager::removeConfiguration)
+        }
+    }
+
+    // Review 2026-11-30: every status reload blanked the details pane, scrolled it to the top and loaded the diff again.
+    fun `test a status reload leaves the proposal being read as it is`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val log = base.resolve("diff-calls.txt")
+        try {
+            standInCases(base,
+                """  status) echo '{"packageInstalled":true,"proposals":[{"file":".saffron/proposals/a-saffron/b.json","feature":"features/a.saffron","scenario":"B","verified":true,"createdAt":"2026-11-30T00:00:00Z","narrative":"n"}]}' ;;""" +
+                    "\n  diff) echo x >> '$log'; echo 'the diff' ;;")
+            val tab = ProposalsTab(project, testRootDisposable)
+            @Suppress("UNCHECKED_CAST")
+            val list = UIUtil.findComponentOfType(tab, CheckBoxList::class.java) as CheckBoxList<StatusProposal>
+            val details = UIUtil.findComponentOfType(tab, javax.swing.JTextArea::class.java)!!
+            PlatformTestUtil.waitWithEventsDispatching("status", { list.itemsCount == 1 }, 60)
+            list.selectedIndex = 0
+            PlatformTestUtil.waitWithEventsDispatching("diff", { details.text.contains("the diff") }, 60)
+            details.caretPosition = details.text.length
+            val reading = details.caretPosition
+            val text = details.text
+            fun calls() = runCatching { Files.readAllLines(log).size }.getOrDefault(0)
+            var blanked = false
+            details.document.addDocumentListener(object : javax.swing.event.DocumentListener {
+                override fun insertUpdate(e: javax.swing.event.DocumentEvent) {}
+                override fun removeUpdate(e: javax.swing.event.DocumentEvent) { blanked = true }
+                override fun changedUpdate(e: javax.swing.event.DocumentEvent) {}
+            })
+            repeat(2) { i ->
+                SaffronStatusService.getInstance(project).refresh()
+                // The diff loads again (the committed cache may have changed), reading the same.
+                PlatformTestUtil.waitWithEventsDispatching("diff again", { calls() == i + 2 }, 60)
+                val settle = System.currentTimeMillis() + 500
+                while (System.currentTimeMillis() < settle) PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            }
+            assertFalse("the details pane was emptied", blanked)
+            assertEquals(text, details.text)
+            assertEquals(reading, details.caretPosition)
+            assertEquals(0, list.selectedIndex)
+        } finally {
+            base.resolve("node_modules").toFile().deleteRecursively(); Files.deleteIfExists(log)
+        }
+    }
+
+    // Review 2026-11-30: a hidden CI Runs tab ran saffron runs (gh or az) when the project opened and on every checkout.
+    fun `test a hidden CI Runs tab asks gh or az nothing`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val log = base.resolve("runs-calls.txt")
+        try {
+            standInCases(base, "  runs) echo x >> '$log'; echo '{\"provider\":\"github\",\"runs\":[]}' ;;")
+            CiRunsTab(project, testRootDisposable, visible = { false })
+            PlatformTestUtil.waitWithEventsDispatching("status", { SaffronStatusService.getInstance(project).latest.status != null }, 60)
+            val deadline = System.currentTimeMillis() + 3000
+            while (System.currentTimeMillis() < deadline && !Files.exists(log)) PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            assertFalse("saffron runs ran for a hidden tab", Files.exists(log))
+        } finally {
+            base.resolve("node_modules").toFile().deleteRecursively(); Files.deleteIfExists(log)
+        }
+    }
+
+    // Review 2026-11-30: a screenshot, trace, history line or HTML report written during a run reloaded the status.
+    fun `test what a run writes under saffron reloads no status, recordings and proposals do`() {
+        listOf(
+            "/p/.saffron/artifacts", "/p/.saffron/artifacts/buy-shoes/failure.jpg", "/p/.saffron/history.jsonl", "/p/.saffron/coverage/map.json",
+            "/p/.saffron/reports/latest.html", "/p/.saffron/reports/run-download-1/b.zip", "/p/.saffron/reports/traces/a.zip",
+        ).forEach { assertTrue(it, ai.saffron.jetbrains.ui.runOutput(it)) }
+        listOf(
+            "/p/.saffron/cache/a-saffron/b.json", "/p/.saffron/proposals/a-saffron/b.json", "/p/.saffron/reports/latest.json",
+            "/p/.saffron/reports/imported.json", "/p/features/a.saffron", "/p/saffron.config.json",
+        ).forEach { assertFalse(it, ai.saffron.jetbrains.ui.runOutput(it)) }
+    }
+
+    fun `test a screenshot folder written under artifacts reloads no status`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val log = base.resolve("status-calls.txt")
+        try {
+            Files.writeString(base.resolve("saffron.config.json"), "{}")
+            standInCases(base, "  status) echo x >> '$log'; echo '{\"packageInstalled\":true}' ;;")
+            SaffronStatusService.getInstance(project).discoverRoots()
+            ai.saffron.jetbrains.ui.SaffronPanel(project, testRootDisposable)
+            fun calls() = runCatching { Files.readAllLines(log).size }.getOrDefault(0)
+            PlatformTestUtil.waitWithEventsDispatching("status", { calls() >= 1 }, 60)
+            val settle = System.currentTimeMillis() + 3000
+            while (System.currentTimeMillis() < settle) PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            // The .saffron folder is there from an earlier run: making it is a change the status follows.
+            com.intellij.openapi.application.WriteAction.runAndWait<Throwable> {
+                VfsUtil.createDirectoryIfMissing(com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base)!!, ".saffron")
+            }
+            val quiet = System.currentTimeMillis() + 2000
+            while (System.currentTimeMillis() < quiet) PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            val before = calls()
+            com.intellij.openapi.application.WriteAction.runAndWait<Throwable> {
+                val root = com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base)!!
+                VfsUtil.createDirectoryIfMissing(root, ".saffron/artifacts/buy-shoes")!!.createChildData(this, "failure.jpg")
+            }
+            val deadline = System.currentTimeMillis() + 3000
+            while (System.currentTimeMillis() < deadline && calls() == before) PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            assertEquals("an artifact write ran saffron status", before, calls())
+        } finally {
+            listOf("node_modules", ".saffron").forEach { base.resolve(it).toFile().deleteRecursively() }
+            Files.deleteIfExists(log); Files.deleteIfExists(base.resolve("saffron.config.json"))
+        }
+    }
+
+    // Review 2026-11-30: without an install the server ran npx with the IDE root's package.json, not the Saffron project's.
+    fun `test the language server runs the saffron-ai the Saffron project declares, and restarts on a new command`() {
+        val base = Path.of(project.basePath!!)
+        val app = base.resolve("app")
+        try {
+            Files.createDirectories(app.resolve("features"))
+            Files.writeString(app.resolve("saffron.config.json"), "{}")
+            Files.writeString(app.resolve("package.json"), """{"devDependencies":{"saffron-ai":"^1.5.0"}}""")
+            SaffronStatusService.getInstance(project).discoverRoots()
+            val lsp = SaffronLanguageServer(project).commandLine
+            val run = ai.saffron.jetbrains.run.SaffronCommand.base(app.toString())
+            assertEquals(run.parametersList.list, lsp.parametersList.list.dropLast(1))
+            assertEquals("lsp", lsp.parametersList.list.last())
+            // It still runs in the IDE root, where it finds nested projects.
+            assertEquals(project.basePath, lsp.workDirectory?.path)
+            assertFalse(SaffronLanguageServer.needsRestart(null, listOf("npx", "lsp")))
+            assertFalse(SaffronLanguageServer.needsRestart(listOf("npx", "lsp"), listOf("npx", "lsp")))
+            assertTrue(SaffronLanguageServer.needsRestart(listOf("npx", "lsp"), listOf("/app/node_modules/.bin/saffron", "lsp")))
+        } finally {
+            app.toFile().deleteRecursively()
+            project.putUserData(SaffronLanguageServer.LAUNCHED, null)
+        }
+    }
+
+    // saffron-ai 1.6.0 orphans a platform file of a scenario that now runs on one platform only (src/cache/prune.ts).
+    fun `test an orphan whose scenario dropped its platform says which`() {
+        val status = Gson().fromJson("""{"orphans":[{"file":".saffron/cache/a-saffron/buy.android.json","kind":"cache","feature":"features/a.saffron","scenario":"Buy","reason":"platform-dropped","platform":"android"}]}""", ProjectStatus::class.java)
+        assertEquals("the scenario no longer runs on android", ai.saffron.jetbrains.ui.orphanReason(status.orphans!!.single()))
+        assertEquals("the scenario no longer runs on that platform", ai.saffron.jetbrains.ui.orphanReason(ai.saffron.jetbrains.ui.StatusOrphan(reason = "platform-dropped")))
+        assertEquals("it names no scenario", ai.saffron.jetbrains.ui.orphanReason(ai.saffron.jetbrains.ui.StatusOrphan(reason = "unknown")))
     }
 }

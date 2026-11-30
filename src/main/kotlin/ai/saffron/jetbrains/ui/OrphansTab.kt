@@ -134,7 +134,7 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
             val group = orphans.filter { o -> if (kind != null) o.kind == kind else kinds.none { it.first == o.kind } }
             if (group.isEmpty()) continue
             val parent = DefaultMutableTreeNode(OrphanRow(label, "${group.size}", AllIcons.Nodes.Folder))
-            for (o in group) parent.add(DefaultMutableTreeNode(row(o, why(o.reason))))
+            for (o in group) parent.add(DefaultMutableTreeNode(row(o, orphanReason(o))))
             root.add(parent)
         }
         val unowned = scan?.takeIf { !it.complete }?.ownershipUnknown.orEmpty()
@@ -165,11 +165,6 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
             )
         }
 
-    private fun why(reason: String): String = when (reason) {
-        "feature-gone" -> "the feature file is gone"
-        "scenario-gone" -> "the scenario is gone from that file"
-        else -> "it names no scenario"
-    }
 
     private fun openSelected(): Boolean {
         val row = (tree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? OrphanRow ?: return false
@@ -208,4 +203,13 @@ class OrphansTab(project: Project, parent: Disposable) : StatusTab(project, pare
             it.extraArgs = "--yes"
         }
     }
+}
+
+/** Why [o] is orphaned, in the runner's describeOrphan words (src/cache/prune.ts). */
+internal fun orphanReason(o: StatusOrphan): String = when (o.reason) {
+    "feature-gone" -> "the feature file is gone"
+    "scenario-gone" -> "the scenario is gone from that file"
+    // saffron-ai 1.6.0: a platform file of a scenario that now runs on one platform only (tagged @ios).
+    "platform-dropped" -> "the scenario no longer runs on ${o.platform ?: "that platform"}"
+    else -> "it names no scenario"
 }

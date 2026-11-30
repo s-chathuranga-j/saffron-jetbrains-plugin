@@ -282,6 +282,8 @@ class StatusOrphan(
     val feature: String? = null,
     val scenario: String? = null,
     val reason: String = "unknown",
+    /** The device platform a "platform-dropped" orphan records (saffron-ai 1.6.0). */
+    val platform: String? = null,
 )
 
 /** A proposal file the runner could not read, and what is wrong with it. */
@@ -349,9 +351,17 @@ class SaffronStatusService(private val project: Project) : Disposable {
     var roots: List<Path> = emptyList()
         private set
 
+    /** Each of [roots]' test folder, from its saffron.config.json when it was discovered: no disk read where it is used. */
+    @Volatile
+    var featuresDirs: Map<Path, Path> = emptyMap()
+        private set
+
     /** Walks the file system: call off the EDT. */
     fun discoverRoots(): List<Path> =
-        (project.basePath?.let { SaffronRoots.discover(Path.of(it)) } ?: emptyList()).also { roots = it }
+        (project.basePath?.let { SaffronRoots.discover(Path.of(it)) } ?: emptyList()).also { found ->
+            featuresDirs = found.associateWith { SaffronProjectScan.featuresDir(it) }
+            roots = found
+        }
 
     /** The project the tool window shows: the one chosen when there are several, else the only one, else the IDE root. */
     val root: Path

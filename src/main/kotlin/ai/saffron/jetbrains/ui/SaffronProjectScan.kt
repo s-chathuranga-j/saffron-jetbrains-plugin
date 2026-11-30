@@ -121,8 +121,10 @@ object SaffronProjectScan {
      * Whether [path] is in the test folder of the project at [base], and not under .saffron, node_modules or .git.
      * Compared as the file system does: on macOS and Windows a `Features` folder is the configured `features`.
      */
-    fun inFeaturesDir(base: Path, path: Path): Boolean {
-        val dir = featuresDir(base)
+    fun inFeaturesDir(base: Path, path: Path): Boolean = inTestFolder(featuresDir(base), path)
+
+    /** [inFeaturesDir] for a test folder already known: no disk read. */
+    fun inTestFolder(dir: Path, path: Path): Boolean {
         val p = path.toAbsolutePath().normalize()
         return FileUtil.isAncestor(dir.toString(), p.toString(), false) &&
             (p.nameCount == dir.nameCount || p.subpath(dir.nameCount, p.nameCount).none { it.name in RUNNER_SKIP_DIRS })

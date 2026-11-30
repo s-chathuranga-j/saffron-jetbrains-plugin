@@ -121,7 +121,7 @@ object SaffronCommand {
     fun isBranchName(name: String): Boolean = Regex("^[\\w./-]+$").matches(name) && !name.startsWith("-")
 
     /** The arguments after `saffron` for a configuration. */
-    fun arguments(c: SaffronRunConfiguration): List<String> {
+    fun arguments(c: SaffronRunConfiguration, target: (String) -> String = { it }): List<String> {
         val args = mutableListOf<String>()
         when (c.command) {
             "report" -> args += "report"
@@ -160,7 +160,7 @@ object SaffronCommand {
                 if (c.rerecord) args += "--rerecord"
                 if (c.extraArgs.isNotBlank()) args += ParametersListUtil.parse(c.extraArgs.trim())
                 // The targets last, after `--`, as the VS Code extension runs them: a file named -wip.saffron is a file, never an option.
-                splitPaths(c.paths).takeIf { it.isNotEmpty() }?.let { args += listOf("--") + it }
+                splitPaths(c.paths).takeIf { it.isNotEmpty() }?.let { args += listOf("--") + it.map(target) }
                 return args
             }
         }
@@ -171,9 +171,13 @@ object SaffronCommand {
     }
 
     /** The launch's command line; a by-line scenario target is first found again where its scenario is now (reads the disk). */
-    fun forConfiguration(c: SaffronRunConfiguration): GeneralCommandLine {
+    fun forConfiguration(c: SaffronRunConfiguration, windows: Boolean = SystemInfo.isWindows): GeneralCommandLine {
         if (c.command == "run") SaffronScenarioRun.refreshByLine(c)
-        return base(c.resolvedWorkingDirectory).withParameters(arguments(c))
+        val dir = c.resolvedWorkingDirectory
+        // On Windows the command runs through cmd.exe (saffron.cmd, npx.cmd), which expands %NAME% inside any
+        // argument: a scenario whose name holds % runs by its line there (found in review).
+        val target: (String) -> String = if (windows && dir != null) { t -> SaffronScenarioRun.percentFree(dir, t) } else { t -> t }
+        return base(dir).withParameters(arguments(c, target))
     }
 
     /** One-line description, used as the suggested configuration name. */

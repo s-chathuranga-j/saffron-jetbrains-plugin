@@ -497,7 +497,11 @@ class CiRunsTab(
         })
         // Shown again: the selected run's results, if they were waiting for it.
         addHierarchyListener { e ->
-            if (e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && showing()) viewSelected()
+            if (e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && showing()) {
+                // The runs, if they were waiting for it: listed only for a tab someone looks at.
+                if (runsWaiting) loadRuns(refresh = false)
+                viewSelected()
+            }
         }
         browser?.let { b ->
             Disposer.register(parent, b)
@@ -568,6 +572,13 @@ class CiRunsTab(
             root.removeAllChildren()
             model.reload()
         }
+        // A hidden tab asks gh or az nothing: the runs are listed when it is shown, the branch's then (found in review).
+        // Another project's rows are gone already, above.
+        if (!showing()) {
+            runsWaiting = true
+            return
+        }
+        runsWaiting = false
         tree.emptyText.text = "Loading…"
         if (base in loading) {
             if (refresh) again.add(base)
@@ -735,6 +746,9 @@ class CiRunsTab(
     }
 
     private fun showing(): Boolean = visible?.invoke() ?: isShowing
+
+    /** The runs were asked for while the tab was hidden (its first render, a checkout): listed once it is shown. */
+    private var runsWaiting = false
 
     /** `report --run <id>` with the provider and the download limit, as [run]'s view and actions use it. */
     private fun reportArgs(command: String, run: CiRun): List<String> =

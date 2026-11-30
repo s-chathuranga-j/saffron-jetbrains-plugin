@@ -5,6 +5,10 @@ import com.intellij.execution.ProgramRunnerUtil
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.process.ProcessEvent
+import com.intellij.execution.process.ProcessHandler
+import com.intellij.execution.process.ProcessListener
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 
@@ -71,7 +75,29 @@ object SaffronRunner {
         // An accept, reject, export or eject is never the selected configuration: the Run button would repeat it on
         // whatever is pending then, push a branch again, or write specs again.
         // A prune too: after its confirmation it carries --yes, and Run would delete what is orphaned then, unasked (found in review).
-        if (c.command !in setOf("accept", "reject", "export", "eject", "prune")) runManager.selectedConfiguration = settings
+        val once = c.command in setOf("accept", "reject", "export", "eject", "prune")
+        if (!once) runManager.selectedConfiguration = settings
+        // Nor is it repeated by the Run tab's Rerun or from the configuration list: a prune --yes or accept --all
+        // would act on whatever is orphaned or pending then, unasked (found in review). It launches once, and its
+        // temporary configuration goes when the process ends.
+        c.once = once
+        c.launched = false
         return settings
+    }
+
+    /** Whether [c] may launch now: not a second launch of a one-time action (Rerun in its Run tab). */
+    fun mayLaunch(c: SaffronRunConfiguration): Boolean = !(c.once && c.launched)
+
+    /** [c] launched as [handler]: a one-time action's temporary configuration leaves the configuration list when it ends. */
+    fun launched(c: SaffronRunConfiguration, handler: ProcessHandler) {
+        if (!c.once) return
+        c.launched = true
+        val runManager = RunManager.getInstance(c.project)
+        val settings = runManager.findSettings(c)?.takeIf { it.isTemporary } ?: return
+        handler.addProcessListener(object : ProcessListener {
+            override fun processTerminated(event: ProcessEvent) {
+                ApplicationManager.getApplication().invokeLater({ if (runManager.findSettings(c) === settings) runManager.removeConfiguration(settings) }, c.project.disposed)
+            }
+        })
     }
 }

@@ -205,6 +205,7 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             Files.createDirectories(base.resolve("features"))
             Files.writeString(base.resolve("saffron.config.json"), "{}")
             Files.writeString(base.resolve("features/login.saffron"), "Feature: Login\n\nScenario: Works\n    Given I am on the login page\n")
+            SaffronStatusService.getInstance(project).discoverRoots()
             val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base.resolve("features/login.saffron"))!!
             IndexingTestUtil.waitUntilIndexesAreReady(project)
             myFixture.configureFromExistingVirtualFile(vf)
@@ -234,10 +235,24 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
                 .build()
             assertNotSame(replay, ConfigurationContext.getFromContext(inWorks, ActionPlaces.UNKNOWN).findExisting())
             RunManager.getInstance(project).removeConfiguration(replay)
-            // A runner from before scenario targets: the whole file, as before.
+            // A runner from before scenario targets: the whole file, as before. Its version is the one the status gave,
+            // never read from the disk on a context evaluation (found in review): an install on disk alone changes nothing.
             Files.createDirectories(base.resolve("node_modules/saffron-ai"))
             Files.writeString(base.resolve("node_modules/saffron-ai/package.json"), """{"version":"0.9.7"}""")
-            assertEquals("features/login.saffron", offeredAt(3).paths)
+            assertEquals("features/login.saffron:Works", offeredAt(3).paths)
+            if (!SystemInfo.isWindows) {
+                val bin = base.resolve("node_modules/.bin/saffron")
+                Files.createDirectories(bin.parent)
+                Files.writeString(bin, "#!/bin/sh\necho '{\"packageInstalled\":true,\"version\":\"0.9.7\"}'\n")
+                bin.toFile().setExecutable(true)
+                SaffronStatusService.getInstance(project).refresh()
+                com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching("status", { SaffronStatusService.getInstance(project).latest.status?.version == "0.9.7" }, 60)
+                assertEquals("features/login.saffron", offeredAt(3).paths)
+                // The service outlives the test: leave it with a status other tests run scenarios under.
+                Files.writeString(bin, "#!/bin/sh\necho '{\"packageInstalled\":true,\"version\":\"1.6.0\"}'\n")
+                SaffronStatusService.getInstance(project).refresh()
+                com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching("status", { SaffronStatusService.getInstance(project).latest.status?.version == "1.6.0" }, 60)
+            }
         } finally {
             Files.deleteIfExists(base.resolve("saffron.config.json"))
             base.resolve("features").toFile().deleteRecursively()
@@ -251,6 +266,7 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             Files.createDirectories(base.resolve("features"))
             Files.writeString(base.resolve("saffron.config.json"), "{}")
             Files.writeString(base.resolve("features/twice.saffron"), "Feature: T\n\nScenario: Same\n  Given a\n\nScenario: Same\n  Given b\n\nScenario: Other\n  Given c\n")
+            SaffronStatusService.getInstance(project).discoverRoots()
             val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base.resolve("features/twice.saffron"))!!
             IndexingTestUtil.waitUntilIndexesAreReady(project)
             myFixture.configureFromExistingVirtualFile(vf)
@@ -361,6 +377,8 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
 
     /** The configurations right-click Run offers in [file]'s editor at a 0-based [line], or on the file itself (no editor) when [line] is null. */
     private fun contextAt(file: com.intellij.openapi.vfs.VirtualFile, line: Int?): ConfigurationContext {
+        // The Saffron projects as the IDE finds them at open and on a config change: right-click Run reads only those.
+        ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(project).discoverRoots()
         val builder = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
         if (line != null) {
             myFixture.configureFromExistingVirtualFile(file)
@@ -680,6 +698,10 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
 
     /** The Saffron configurations the run menu offers for [target] (a file or folder on disk). */
     private fun offered(target: Path): List<SaffronRunConfiguration> {
+        // The Saffron projects as the IDE finds them at open and on a config change: right-click Run reads only those.
+        ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(project).discoverRoots()
+        // Files written on disk reach the VFS, as the IDE's file watcher brings them: right-click Run reads only the VFS.
+        com.intellij.openapi.vfs.VfsUtil.markDirtyAndRefresh(false, true, true, Path.of(project.basePath!!).toFile())
         val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target)!!
         // Files made on disk are indexed, and during indexing the menu offers no Saffron run.
         IndexingTestUtil.waitUntilIndexesAreReady(project)
@@ -835,6 +857,7 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             // What 0.3.2 wrote: no working directory, paths from the project directory.
             (settings.configuration as SaffronRunConfiguration).apply { command = "run"; workingDirectory = null; paths = "features/login.saffron" }
             runManager.addConfiguration(settings)
+            SaffronStatusService.getInstance(project).discoverRoots()
             val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base.resolve("features/login.saffron"))!!
             IndexingTestUtil.waitUntilIndexesAreReady(project)
             val dataContext = SimpleDataContext.builder()
@@ -1093,6 +1116,7 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             Files.createDirectories(nested.resolve("features"))
             Files.writeString(nested.resolve("saffron.config.json"), "{}")
             Files.writeString(nested.resolve("features/cart.feature"), "Feature: Cart\n\nScenario: Add\n    Given x\n")
+            SaffronStatusService.getInstance(project).discoverRoots()
             val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(nested.resolve("features/cart.feature"))!!
             IndexingTestUtil.waitUntilIndexesAreReady(project)
             val file = PsiManager.getInstance(project).findFile(vf)!!
@@ -1233,6 +1257,91 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
                 listOf(command, ".saffron/proposals/login-saffron/sign-in.json#$digest", ".saffron/proposals/login-saffron/sign-out.json"),
                 SaffronCommand.arguments(c),
             )
+        }
+    }
+
+    // Review 2026-11-30: after Remove All, "Saffron: prune" stayed with --yes, and Rerun or the run list deleted what
+    // was orphaned then, unasked; "Saffron: accept all" the same with --all.
+    fun `test a prune or accept all the tool window ran launches once and leaves the run list when it ends`() {
+        val runManager = RunManager.getInstance(project)
+        val type = SaffronConfigurationType.INSTANCE
+        try {
+            for ((name, command) in listOf("Saffron: prune" to "prune", "Saffron: accept all" to "accept")) {
+                val settings = SaffronRunner.prepare(project, name) { it.command = command; if (command == "prune") it.extraArgs = "--yes" }
+                val c = settings.configuration as SaffronRunConfiguration
+                assertTrue(SaffronRunner.mayLaunch(c))
+                val handler = object : com.intellij.execution.process.ProcessHandler() {
+                    override fun destroyProcessImpl() = notifyProcessTerminated(0)
+                    override fun detachProcessImpl() = notifyProcessDetached()
+                    override fun detachIsDefault() = false
+                    override fun getProcessInput(): java.io.OutputStream? = null
+                }
+                SaffronRunner.launched(c, handler)
+                // Rerun in its Run tab launches the same configuration: refused.
+                assertFalse(SaffronRunner.mayLaunch(c))
+                handler.startNotify()
+                handler.destroyProcess()
+                com.intellij.testFramework.PlatformTestUtil.waitWithEventsDispatching("removed", { runManager.findSettings(c) == null }, 10)
+                // Asked again from the tool window: a fresh one-time launch.
+                val again = SaffronRunner.prepare(project, name) { it.command = command }
+                assertTrue(SaffronRunner.mayLaunch(again.configuration as SaffronRunConfiguration))
+            }
+            // A run is no one-time action.
+            val run = SaffronRunner.prepare(project, "Saffron: run all") {}.configuration as SaffronRunConfiguration
+            SaffronRunner.launched(run, object : com.intellij.execution.process.ProcessHandler() {
+                override fun destroyProcessImpl() {}
+                override fun detachProcessImpl() {}
+                override fun detachIsDefault() = false
+                override fun getProcessInput(): java.io.OutputStream? = null
+            })
+            assertTrue(SaffronRunner.mayLaunch(run))
+        } finally {
+            runManager.getConfigurationSettingsList(type).forEach(runManager::removeConfiguration)
+        }
+    }
+
+    // Review 2026-11-30: right-click Run read saffron.config.json, parents and package.json from the disk, on the UI thread too.
+    fun `test right-click Run reads the test folder found at discovery, not the disk`() {
+        val base = Path.of(project.basePath!!)
+        try {
+            Files.createDirectories(base.resolve("e2e"))
+            Files.writeString(base.resolve("saffron.config.json"), """{"features":"e2e"}""")
+            Files.writeString(base.resolve("e2e/login.saffron"), "Feature: Login\n\nScenario: Works\n    Given I am on the login page\n")
+            SaffronStatusService.getInstance(project).discoverRoots()
+            // Edited on disk without the IDE noticing yet: what was discovered is what counts.
+            Files.writeString(base.resolve("saffron.config.json"), """{"features":"spec"}""")
+            val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base.resolve("e2e/login.saffron"))!!
+            IndexingTestUtil.waitUntilIndexesAreReady(project)
+            val context = ConfigurationContext.getFromContext(
+                SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(Location.DATA_KEY, PsiLocation(PsiManager.getInstance(project).findFile(vf)!!)).build(),
+                ActionPlaces.UNKNOWN,
+            )
+            val offered = (context.configurationsFromContext ?: emptyList()).mapNotNull { it.configuration as? SaffronRunConfiguration }
+            assertEquals(listOf("e2e/login.saffron"), offered.map { it.paths })
+        } finally {
+            val runManager = RunManager.getInstance(project)
+            runManager.getConfigurationSettingsList(SaffronConfigurationType.INSTANCE).forEach(runManager::removeConfiguration)
+            Files.deleteIfExists(base.resolve("saffron.config.json"))
+            base.resolve("e2e").toFile().deleteRecursively()
+            SaffronStatusService.getInstance(project).discoverRoots()
+        }
+    }
+
+    // Review 2026-11-30: on Windows cmd.exe expands %NAME% in a scenario's name, and the run looked for another scenario.
+    fun `test on Windows a scenario whose name holds a percent sign runs by its line`() {
+        val dir = Files.createTempDirectory("saffron-percent")
+        try {
+            Files.createDirectories(dir.resolve("features"))
+            Files.writeString(dir.resolve("features/pay.saffron"), "Feature: Pay\n\nScenario: Pay %USERNAME% now\n    Given I pay\n\nScenario: Ship\n    Given I ship\n")
+            val c = newConfiguration()
+            c.workingDirectory = dir.toString()
+            c.paths = SaffronCommand.joinPaths(listOf("features/pay.saffron:Pay %USERNAME% now", "features/pay.saffron:Ship"))
+            assertEquals(listOf("run", "--", "features/pay.saffron:3", "features/pay.saffron:Ship"), SaffronCommand.forConfiguration(c, windows = true).parametersList.list.takeLast(4))
+            // The configuration keeps the name, found again at each launch; elsewhere the name is passed as it is.
+            assertEquals("features/pay.saffron:Pay %USERNAME% now", SaffronCommand.splitPaths(c.paths)[0])
+            assertEquals("features/pay.saffron:Pay %USERNAME% now", SaffronCommand.forConfiguration(c, windows = false).parametersList.list.takeLast(2)[0])
+        } finally {
+            dir.toFile().deleteRecursively()
         }
     }
 }
