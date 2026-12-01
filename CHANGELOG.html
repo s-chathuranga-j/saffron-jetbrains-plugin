@@ -1,5 +1,6 @@
-<h3>Unreleased</h3>
+<h3>0.8.7</h3>
 <ul>
+  <li>For saffron-ai 1.6.0 and its native app tests (preview): device scenarios, their recordings per platform and the Platform choice. Older saffron-ai versions keep working without them.</li>
   <li>A Saffron file whose scenario's recording saffron-ai cannot read (cut short, empty, or of a newer format) says so on its Files row, naming the scenario and the runner's reason from <code>saffron status</code>: the next run fails it, so fix the file or re-record it with <code>saffron run --rerecord</code>. It looked like any other file.</li>
   <li>When the status cannot be loaded, the tabs say why in one sentence with the next step instead of a raw error: Node.js not found (install Node 22.12 or later, then <code>npm i -D saffron-ai</code>), a saffron-ai too old for <code>status --json</code> (<code>npm i -D saffron-ai@latest</code>), or output that is not the status, such as nothing at all (its first line, and <code>npx saffron status</code> to see it in a terminal).</li>
   <li>Without saffron-ai installed, the first status through npx may take five minutes, as in VS Code, while npx downloads saffron-ai: it was stopped after 60 seconds.</li>
