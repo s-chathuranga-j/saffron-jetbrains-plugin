@@ -10,7 +10,14 @@ import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.DialogBuilder
 import com.intellij.openapi.ui.Messages
+import ai.saffron.jetbrains.ui.FLAGGABLE_NOTES
+import ai.saffron.jetbrains.ui.includeFlaggedArgs
+import com.intellij.ui.components.JBCheckBox
+import java.awt.GridLayout
+import javax.swing.JLabel
+import javax.swing.JPanel
 
 /** Runs a Saffron configuration from anywhere in the plugin (tool window buttons). */
 object SaffronRunner {
@@ -30,15 +37,34 @@ object SaffronRunner {
         return label to found
     }
 
-    /** Asked before `saffron accept --all`, as the VS Code extension asks: it accepts what is pending when it runs, unread. */
-    fun confirmAcceptAll(project: Project): Boolean = Messages.showYesNoDialog(
-        project,
-        "Accept every pending proposal that saffron accept --all takes? It accepts what is pending when it runs, including proposals you have not reviewed.",
-        "Accept All Proposals",
-        "Accept All",
-        "Cancel",
-        Messages.getWarningIcon(),
-    ) == Messages.YES
+    /**
+     * Asked before `saffron accept --all`, as the VS Code extension asks: it accepts what is pending when it runs, unread.
+     * The extra arguments to run it with ("" for plain --all, or --include-flagged past the notes ticked), or null for nothing.
+     */
+    fun confirmAcceptAll(project: Project): String? {
+        val choice = Messages.showDialog(
+            project,
+            "Accept every pending proposal that saffron accept --all takes? It accepts what is pending when it runs, including proposals you have not reviewed.",
+            "Accept All Proposals",
+            arrayOf("Accept All", "Accept All, Past Notes I Name…", "Cancel"),
+            0,
+            Messages.getWarningIcon(),
+        )
+        if (choice == 0) return ""
+        if (choice != 1) return null
+        // Each note named, never all at once, never a database check repaired (saffron-ai 1.6.0 --include-flagged).
+        val boxes = FLAGGABLE_NOTES.map { JBCheckBox(it.removeSuffix(":")) }
+        val panel = JPanel(GridLayout(0, 1)).apply {
+            add(JLabel("Also accept proposals held only by the notes ticked. Tick only notes you have read in each proposal's diff."))
+            boxes.forEach { add(it) }
+            add(JLabel("A database check repaired is accepted by file."))
+        }
+        val builder = DialogBuilder(project).title("Accept All, Also Past These Notes").centerPanel(panel)
+        builder.addOkAction().setText("Accept All")
+        builder.addCancelAction()
+        if (!builder.showAndGet()) return null
+        return includeFlaggedArgs(FLAGGABLE_NOTES.filterIndexed { i, _ -> boxes[i].isSelected })
+    }
 
     fun execute(project: Project, name: String, configure: (SaffronRunConfiguration) -> Unit) {
         ProgramRunnerUtil.executeConfiguration(prepare(project, name, configure), DefaultRunExecutor.getRunExecutorInstance())

@@ -215,7 +215,11 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
     }
 
     private fun acceptAll() {
-        if (SaffronRunner.confirmAcceptAll(project)) SaffronRunner.execute(project, "Saffron: accept all") { it.command = "accept" }
+        val extra = SaffronRunner.confirmAcceptAll(project) ?: return
+        SaffronRunner.execute(project, "Saffron: accept all") {
+            it.command = "accept"
+            it.extraArgs = extra
+        }
     }
 
     private fun open(file: SaffronFile) {
