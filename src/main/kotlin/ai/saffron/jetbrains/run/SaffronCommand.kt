@@ -155,7 +155,8 @@ object SaffronCommand {
             else -> {
                 args += "run"
                 if (c.tags.isNotBlank()) args += listOf("--filter", c.tags.trim())
-                if (c.replayOnly) args += "--no-agent"
+                // Re-recording needs the agent: the runner refuses --rerecord with --no-agent (exit 2), so it wins, as in VS Code.
+                if (c.replayOnly && !c.rerecord) args += "--no-agent"
                 if (c.headed) args += "--headed"
                 if (c.rerecord) args += "--rerecord"
                 if (c.extraArgs.isNotBlank()) args += ParametersListUtil.parse(c.extraArgs.trim())

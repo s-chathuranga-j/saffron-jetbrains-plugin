@@ -95,6 +95,8 @@ class StatusProposal(
     val stale: String? = null,
     val unbound: Boolean? = null,
     val adaptations: List<String> = emptyList(),
+    /** Whether a note keeps it out of `accept --all`, the file's own or one worked out again against the committed recording; absent before saffron-ai 1.6.0. */
+    val held: Boolean? = null,
     val narrative: String = "",
     val suggestedFeatureEdit: String? = null,
     /** The step rewrites `accept --with-feature-edit` would apply, with where each lands; absent from older runners. */
@@ -117,9 +119,10 @@ class StatusProposal(
     /**
      * Whether `saffron accept --all` leaves this proposal to be accepted by file, as the runner
      * decides: unverified or not checked, imported from CI, failing a row, or a note its HELD_FOR_REVIEW names.
+     * The notes as the runner weighs them ([held]); an older runner's status has the file's alone.
      */
     val heldFromAcceptAll: Boolean
-        get() = verified != true || importedFrom != null || !failedRows.isNullOrEmpty() || adaptations.any { a -> HELD_NOTES.any { a.startsWith(it) } }
+        get() = verified != true || importedFrom != null || !failedRows.isNullOrEmpty() || (held ?: adaptations.any { a -> HELD_NOTES.any { a.startsWith(it) } })
 }
 
 /** The runner's HELD_FOR_REVIEW note prefixes (src/cache/held.ts). */
@@ -128,6 +131,17 @@ internal val HELD_NOTES = listOf(
     "write not finished:", "check changed the page:", "date not following the clock:", "data not followed:",
     "database check repaired after a schema change:", "database write added by the heal:",
 )
+
+/** The notes `saffron accept --all --include-flagged` may name (saffron-ai 1.6.0): every held one but a database check repaired, a Then whose query changed. */
+internal val FLAGGABLE_NOTES = HELD_NOTES.filterNot { it.startsWith("database check repaired") }
+
+/** A note's --include-flagged category, as the runner names it: its words up to the colon, dashed ("database write added by the heal:" is "database-write-added"). */
+internal fun flaggedCategory(note: String): String =
+    note.replace(Regex(" (after a schema change|by the heal):$"), "").removeSuffix(":").replace(' ', '-')
+
+/** The extra arguments for Accept All past the notes ticked; none ticked accepts nothing. */
+internal fun includeFlaggedArgs(ticked: List<String>): String? =
+    ticked.takeIf { it.isNotEmpty() }?.joinToString(",", prefix = "--include-flagged ") { flaggedCategory(it) }
 
 /** In words, the proposals `saffron accept --all` skips: the three kinds above, then every case in [HELD_NOTES] (not in its order; two phrases cover two notes each). */
 internal const val ACCEPT_ALL_SKIPS =

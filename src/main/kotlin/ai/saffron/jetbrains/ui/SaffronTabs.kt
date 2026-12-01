@@ -22,9 +22,6 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.ui.CheckBoxList
-import com.intellij.ui.ColoredListCellRenderer
-import com.intellij.ui.SimpleTextAttributes
-import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -35,7 +32,6 @@ import java.awt.BorderLayout
 import java.nio.file.Path
 import javax.swing.BoxLayout
 import javax.swing.Icon
-import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.JSplitPane
 
@@ -191,9 +187,12 @@ internal fun unprovenQuestion(selected: List<StatusProposal>): String? =
         "${unproven.joinToString("\n") { p -> proposalTitle(p) + ": " + if (!p.failedRows.isNullOrEmpty()) "its proof failed ${p.failedRows.joinToString(", ")}." else "not verified by a proof replay." }}\n\nAccept ${if (unproven.size == 1) "it" else "them"} anyway?"
     }
 
-/** What Reject Selected asks first, in the runner's review page's words. */
-internal fun rejectQuestion(selected: List<StatusProposal>): String =
-    "Reject ${if (selected.size == 1) proposalTitle(selected[0]) else "${selected.size} proposals"}? ${if (selected.size == 1) "The proposal is" else "They are"} deleted, and a later run with the agent records or heals the scenario again."
+/** What Reject Selected asks first, in the runner's review page's words; an unreadable proposal ([broken]) by its file name. */
+internal fun rejectQuestion(selected: List<StatusProposal>, broken: List<UnreadableProposal> = emptyList()): String {
+    val n = selected.size + broken.size
+    val what = if (n > 1) "$n proposals" else selected.firstOrNull()?.let { proposalTitle(it) } ?: broken[0].file.replace('\\', '/').substringAfterLast('/')
+    return "Reject $what? ${if (n == 1) "The proposal is" else "They are"} deleted, and a later run with the agent records or heals the scenario again."
+}
 
 internal fun proposalTitle(p: StatusProposal): String =
     "${p.feature.replace('\\', '/').substringAfterLast('/')} › ${p.scenario}" + (devicePlatform(p.file)?.let { " · $it" } ?: "")
@@ -202,17 +201,16 @@ internal fun proposalTitle(p: StatusProposal): String =
 class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, parent) {
 
     private val list = CheckBoxList<StatusProposal>().apply { accessibleContext.accessibleName = "Pending proposals" }
-    /** Proposal files the runner could not read: not decidable here, shown with the reason. */
-    private val unreadable = JBList<UnreadableProposal>().apply {
+    /**
+     * Proposal files the runner could not read, with the reason: tickable for Reject Selected only, which sends the
+     * plain file (`saffron reject <file>`, the one way to remove one: `reject --all` skips them). Accept refuses them.
+     */
+    private val unreadable = object : CheckBoxList<UnreadableProposal>() {
+        // The whole reason on hover, as the row may cut it.
+        override fun getToolTipText(event: java.awt.event.MouseEvent): String? =
+            locationToIndex(event.point).takeIf { it >= 0 }?.let { getItemAt(it) }?.let { tooltipHtml(it.file, it.problem) }
+    }.apply {
         accessibleContext.accessibleName = "Unreadable proposals"
-        cellRenderer = object : ColoredListCellRenderer<UnreadableProposal>() {
-            override fun customizeCellRenderer(list: JList<out UnreadableProposal>, value: UnreadableProposal, index: Int, selected: Boolean, hasFocus: Boolean) {
-                icon = AllIcons.General.Warning
-                append(value.file)
-                append("  ${value.problem}", SimpleTextAttributes.GRAYED_ATTRIBUTES)
-                toolTipText = tooltipHtml(value.file, value.problem)
-            }
-        }
         isVisible = false
     }
     private val details = JBTextArea().apply { accessibleContext.accessibleName = "Proposal details"; isEditable = false; lineWrap = true; wrapStyleWord = true; border = JBUI.Borders.empty(6) }
@@ -252,8 +250,8 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
 
     init {
         toolbar = toolbar(
-            action("Accept Selected", "saffron accept <ticked files>", AllIcons.Actions.Commit) { act("accept", ticked()) },
-            action("Reject Selected", "saffron reject <ticked files>", AllIcons.Actions.Cancel) { act("reject", ticked()) },
+            action("Accept Selected", "saffron accept <ticked files>", AllIcons.Actions.Commit) { act("accept", ticked(), tickedUnreadable()) },
+            action("Reject Selected", "saffron reject <ticked files>, unreadable ones too", AllIcons.Actions.Cancel) { act("reject", ticked(), tickedUnreadable()) },
             action("Accept All", PROPOSALS_ACCEPT_ALL_TIP, AllIcons.Actions.Checked) { acceptAll() },
             action("Accept a StepSet's Steps", "saffron accept <ticked file> --step-set <name>: file one StepSet's steps for other scenarios to reuse, the proposal left pending", AllIcons.Nodes.Folder) { acceptStepSet() },
             action("Open Draft Pull Request", "saffron export --branch <name>: push the pending proposals to a new branch and open a draft pull request", AllIcons.Vcs.Push) { exportPullRequest() },
@@ -275,15 +273,19 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
             border = null
         }
         setContent(JPanel(BorderLayout()).apply {
-            add(JPanel(BorderLayout()).apply { add(note, BorderLayout.NORTH); add(unreadable, BorderLayout.CENTER) }, BorderLayout.NORTH)
+            // The proposals' list first among the children, as a search for the tab's checkbox list finds it; shown below the note all the same.
             add(split, BorderLayout.CENTER)
+            add(JPanel(BorderLayout()).apply { add(note, BorderLayout.NORTH); add(unreadable, BorderLayout.CENTER) }, BorderLayout.NORTH)
         })
         start()
     }
 
     override fun render(status: ProjectStatus?) {
         val broken = status?.unreadableProposals ?: emptyList()
-        unreadable.setListData(broken.toTypedArray())
+        // A tick stays with its file across a reload; one no longer listed goes.
+        val brokenTicked = tickedUnreadable().map { it.file }.toSet()
+        unreadable.clear()
+        for (u in broken) unreadable.addItem(u, "${u.file}  unreadable: ${u.problem}", u.file in brokenTicked)
         unreadable.isVisible = broken.isNotEmpty()
         // A tick stays with the proposal that was ticked: one a later run filed
         // under the same name comes back unticked, unseen.
@@ -334,6 +336,8 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
     }
 
     private fun ticked(): List<StatusProposal> = items.filter { list.isItemSelected(it) }
+
+    private fun tickedUnreadable(): List<UnreadableProposal> = (0 until unreadable.itemsCount).mapNotNull { unreadable.getItemAt(it) }.filter { unreadable.isItemSelected(it) }
 
     /**
      * The action list the reviewer is approving. The narrative is the agent's
@@ -399,20 +403,25 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
      * blank paths mean `--all` to the runner, so this used to accept every
      * proposal when the reviewer had ticked none of them.
      */
-    internal fun act(command: String, selected: List<StatusProposal>) {
-        if (selected.isEmpty()) {
+    internal fun act(command: String, selected: List<StatusProposal>, broken: List<UnreadableProposal> = emptyList()) {
+        if (selected.isEmpty() && broken.isEmpty()) {
             note.text = "Tick the proposals to $command first, or use Accept All."
             return
         }
         // As the runner's review page decides: a stale proposal can only be rejected, an unproven one is accepted only
         // when confirmed, and a reject, which deletes the proposal, is confirmed too (found in review).
         if (command == "accept") {
+            if (broken.isNotEmpty()) {
+                note.text = "Not accepted: a proposal that cannot be read cannot be accepted. Untick it, or reject it."
+                return
+            }
             staleRefusal(selected)?.let { note.text = it; return }
             unprovenQuestion(selected)?.let { if (!confirm(it, "Accept Unverified Proposals", "Accept Anyway")) return }
-        } else if (!confirm(rejectQuestion(selected), "Reject Proposals", "Reject")) return
-        execute("Saffron: $command ${selected.size} proposal(s)") {
+        } else if (!confirm(rejectQuestion(selected, broken), "Reject Proposals", "Reject")) return
+        execute("Saffron: $command ${selected.size + broken.size} proposal(s)") {
             it.command = command
-            it.paths = SaffronCommand.joinPaths(selected.map { p -> p.target })
+            // An unreadable one has no revision: the plain file.
+            it.paths = SaffronCommand.joinPaths(selected.map { p -> p.target } + broken.map { u -> u.file })
         }
     }
 
@@ -494,10 +503,11 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
 
     /** The deliberate bulk action, never reachable by leaving the list untouched. */
     private fun acceptAll() {
-        if (!SaffronRunner.confirmAcceptAll(project)) return
+        val extra = SaffronRunner.confirmAcceptAll(project) ?: return
         SaffronRunner.execute(project, "Saffron: accept all") {
             it.command = "accept"
             it.paths = ""
+            it.extraArgs = extra
         }
     }
 

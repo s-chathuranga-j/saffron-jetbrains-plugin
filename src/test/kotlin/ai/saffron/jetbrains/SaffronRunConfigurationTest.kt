@@ -603,10 +603,13 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
         c.rerecord = true
         c.extraArgs = "--strict --workers 4"
         assertEquals(
-            listOf("run", "--filter", "@smoke", "--no-agent", "--headed", "--rerecord", "--strict", "--workers", "4", "--", "features/login.saffron", "features/checkout"),
+            listOf("run", "--filter", "@smoke", "--headed", "--rerecord", "--strict", "--workers", "4", "--", "features/login.saffron", "features/checkout"),
             SaffronCommand.arguments(c),
         )
-        assertEquals("saffron run --filter @smoke --no-agent --headed --rerecord --strict --workers 4 -- features/login.saffron features/checkout", c.suggestedName())
+        assertEquals("saffron run --filter @smoke --headed --rerecord --strict --workers 4 -- features/login.saffron features/checkout", c.suggestedName())
+        // Review 2026-12-01: both ticked sent --no-agent --rerecord, which the runner refuses (exit 2). Replay only alone still sends it.
+        c.rerecord = false
+        assertEquals(listOf("run", "--filter", "@smoke", "--no-agent", "--headed", "--strict", "--workers", "4", "--", "features/login.saffron", "features/checkout"), SaffronCommand.arguments(c))
     }
 
     fun `test report and accept ignore the run-only fields`() {

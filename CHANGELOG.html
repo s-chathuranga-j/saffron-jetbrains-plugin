@@ -1,5 +1,8 @@
 <h3>Unreleased</h3>
 <ul>
+  <li>A proposal file saffron-ai cannot read can be ticked in the Proposals tab and removed with Reject Selected, which sends the plain file (<code>saffron reject &lt;file&gt;</code>, the one way to remove one). Accept Selected refuses it.</li>
+  <li>A Saffron run configuration with both Replay only and Re-record ticked re-records: <code>--no-agent</code> is left out, as in VS Code. It sent both, and saffron-ai refused the run.</li>
+  <li>"Held from Accept All" follows saffron-ai's <code>held</code> (1.6.0 and later), which also counts the notes <code>accept --all</code> works out again against the committed recording; an older runner's status is read as before.</li>
   <li>The Orphans tab says "the scenario no longer runs on ios" (or android) for a device recording saffron-ai 1.6.0 orphans because its scenario now runs on one platform only, where it said "it names no scenario".</li>
   <li>Accept Selected in the Proposals tab asks first when a ticked proposal is unverified, not checked or failed another Examples row, as saffron-ai's review page asks, and refuses a STALE proposal, which can only be rejected. Reject Selected asks before it deletes the ticked proposals.</li>
   <li>An accept, reject, prune, export or eject the tool window ran is not repeated: Rerun in its Run tab refuses, and its configuration leaves the run list once it ends. After Remove All, "Saffron: prune" stayed there with <code>--yes</code>, and running it again deleted whatever was orphaned then without asking; "Saffron: accept all" did the same with <code>--all</code>.</li>

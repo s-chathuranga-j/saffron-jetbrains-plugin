@@ -1208,6 +1208,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertTrue(held("""{"verified":true,"importedFrom":{"label":"github:1"}}"""))
         // One that fails a row, with no note saying so (found in review).
         assertTrue(held("""{"verified":true,"failedRows":["2"]}"""))
+        // Review 2026-12-01: the runner's `held` also counts the notes accept --all works out again against the committed
+        // recording; it never clears an unverified, imported or row-failing one.
+        assertTrue(held("""{"verified":true,"held":true}"""))
+        assertFalse(held("""{"verified":true,"held":false}"""))
+        assertTrue(held("""{"verified":false,"held":false}"""))
+        assertTrue(held("""{"verified":true,"held":false,"failedRows":["2"]}"""))
         val notes = listOf(
             "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "row not proved:",
             "write not finished:", "check changed the page:", "date not following the clock:", "data not followed:",
@@ -1225,6 +1231,23 @@ class SaffronPluginTest : BasePlatformTestCase() {
             }.toMap()
             val runner = Regex("""prefix: (\w+),""").findAll(Files.readString(cache.resolve("held.ts"))).map { constants.getValue(it.groupValues[1]) }.toList()
             assertEquals(runner, ai.saffron.jetbrains.ui.HELD_NOTES)
+        }
+    }
+
+    /** Accept All past the notes ticked runs `accept --all --include-flagged` with the runner's own category names. */
+    fun `test accept all past named notes uses the runner's categories, never a database check repaired`() {
+        val categories = ai.saffron.jetbrains.ui.FLAGGABLE_NOTES.map { ai.saffron.jetbrains.ui.flaggedCategory(it) }
+        assertFalse(categories.any { it.startsWith("database-check") })
+        assertTrue(categories.contains("database-write-added"))
+        assertNull(ai.saffron.jetbrains.ui.includeFlaggedArgs(emptyList()))
+        val extra = ai.saffron.jetbrains.ui.includeFlaggedArgs(listOf("insensitive check:", "behavior change:"))!!
+        val c = ai.saffron.jetbrains.run.SaffronRunner.prepare(project, "Saffron: accept all") { it.command = "accept"; it.extraArgs = extra }.configuration as ai.saffron.jetbrains.run.SaffronRunConfiguration
+        assertEquals(listOf("accept", "--all", "--include-flagged", "insensitive-check,behavior-change"), ai.saffron.jetbrains.run.SaffronCommand.arguments(c))
+        // The runner's own list (src/cache/held.ts `what:`), when its repo sits beside this one.
+        val held = Path.of(System.getProperty("user.dir")).resolveSibling("Saffron").resolve("src/cache/held.ts")
+        if (Files.isRegularFile(held)) {
+            val runner = Regex("""what: "([^"]*)"""").findAll(Files.readString(held)).map { it.groupValues[1].replace(' ', '-') }.filter { it != "database-check-repaired" }.toList()
+            assertEquals(runner, categories)
         }
     }
 
@@ -2315,6 +2338,42 @@ class SaffronPluginTest : BasePlatformTestCase() {
             tab.act("reject", listOf(stale))
             assertEquals("reject ${stale.target}", ran.last())
         } finally {
+            val runManager = com.intellij.execution.RunManager.getInstance(project)
+            runManager.getConfigurationSettingsList(ai.saffron.jetbrains.run.SaffronConfigurationType.INSTANCE).forEach(runManager::removeConfiguration)
+        }
+    }
+
+    // Review 2026-12-01: an unreadable proposal could not be rejected from the tab (a plain list, no tick), and only
+    // `saffron reject <file>` removes one: `reject --all` skips it.
+    fun `test an unreadable proposal can be ticked and rejected by its plain file, never accepted`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        try {
+            standInCases(base, """  status) echo '{"packageInstalled":true,"proposals":[],"unreadableProposals":[{"file":".saffron/proposals/x/y.json","problem":"not JSON"}]}' ;;""")
+            val tab = ProposalsTab(project, testRootDisposable)
+            val ran = mutableListOf<String>()
+            val asked = mutableListOf<String>()
+            tab.confirm = { question, _, _ -> asked += question; true }
+            tab.execute = { name, configure ->
+                val c = ai.saffron.jetbrains.run.SaffronRunner.prepare(project, name, configure).configuration as ai.saffron.jetbrains.run.SaffronRunConfiguration
+                ran += "${c.command} ${c.paths}"
+            }
+            @Suppress("UNCHECKED_CAST")
+            val lists = UIUtil.findComponentsOfType(tab, CheckBoxList::class.java) as List<CheckBoxList<Any>>
+            assertEquals(2, lists.size)
+            val broken = lists[1]
+            PlatformTestUtil.waitWithEventsDispatching("the unreadable proposal was not listed", { broken.itemsCount == 1 }, 60)
+            broken.setItemSelected(broken.getItemAt(0), true)
+            val toolbar = UIUtil.findComponentOfType(tab.toolbar as JComponent, ActionToolbarImpl::class.java)!!
+            fun press(name: String) = (toolbar.actionGroup as DefaultActionGroup).childActionsOrStubs.single { it.templateText == name }.let { it.actionPerformed(TestActionEvent.createTestEvent(it)) }
+            press("Accept Selected")
+            assertEquals(emptyList<String>(), ran)
+            assertTrue(UIUtil.findComponentsOfType(tab, com.intellij.ui.components.JBLabel::class.java).any { it.text.orEmpty().contains("cannot be read cannot be accepted") })
+            press("Reject Selected")
+            assertEquals(listOf("Reject y.json? The proposal is deleted, and a later run with the agent records or heals the scenario again."), asked)
+            assertEquals(listOf("reject .saffron/proposals/x/y.json"), ran)
+        } finally {
+            Files.deleteIfExists(base.resolve("node_modules/.bin/saffron"))
             val runManager = com.intellij.execution.RunManager.getInstance(project)
             runManager.getConfigurationSettingsList(ai.saffron.jetbrains.run.SaffronConfigurationType.INSTANCE).forEach(runManager::removeConfiguration)
         }
