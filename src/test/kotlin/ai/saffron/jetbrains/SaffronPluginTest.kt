@@ -1339,6 +1339,46 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertEquals("Error: boom", ai.saffron.jetbrains.ui.commandProblem(said, "dashboard", 60))
     }
 
+    // The runner missing, too old, or printing something else showed raw errors (2026-12-01 review).
+    fun `test a status the runner could not give says why in one sentence, with the next step`() {
+        fun said(stdout: String, stderr: String = "", exit: Int = 0) =
+            ai.saffron.jetbrains.ui.statusOf(com.intellij.execution.process.ProcessOutput(stdout, stderr, exit, false, false), 60_000).error
+        assertEquals("This saffron-ai is too old for the plugin: update it with npm i -D saffron-ai@latest.", said("", "error: unknown option '--json'\n", 1))
+        assertEquals("saffron status printed nothing: run npx saffron status in a terminal to see why.", said(""))
+        assertEquals("saffron status printed something other than its JSON, starting \"Debugger attached.\": run npx saffron status in a terminal to see it.", said("Debugger attached.\n{}"))
+        assertEquals("Error: boom", said("", "Error: boom\nNode.js v22.3.0", 1))
+        // An installed runner started with no node on the PATH (an IDE opened from the Dock, Node under nvm), and cmd.exe without it.
+        assertEquals(ai.saffron.jetbrains.ui.NODE_MISSING, said("", "env: node: No such file or directory\n", 127))
+        assertEquals(ai.saffron.jetbrains.ui.NODE_MISSING, said("", "'node' is not recognized as an internal or external command,\r\noperable program or batch file.", 1))
+        // A status that answered is read, whatever its stderr says.
+        assertEquals("1.6.0", ai.saffron.jetbrains.ui.statusOf(com.intellij.execution.process.ProcessOutput("{\"version\":\"1.6.0\"}", "warning: unknown option in a plugin\n", 0, false, false), 60_000).status!!.version)
+        assertEquals("1.6.0", ai.saffron.jetbrains.ui.statusOf(com.intellij.execution.process.ProcessOutput("{\"version\":\"1.6.0\"}", "", 0, false, false), 60_000).status!!.version)
+        // No program to start: nothing is spawned, and it names Node.
+        val dir = Files.createTempDirectory("saffron-no-node")
+        try {
+            assertEquals(ai.saffron.jetbrains.ui.NODE_MISSING, SaffronStatusService.runStatus(dir.toString(), dir.resolve("no-such-saffron")).error)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    // A first status through npx had 60 s where VS Code gives 300 s to download saffron-ai (2026-12-01 review).
+    fun `test a status through npx may take five minutes, an installed runner one`() {
+        assertEquals(300_000, SaffronStatusService.statusTimeoutMs(null))
+        assertEquals(60_000, SaffronStatusService.statusTimeoutMs(Path.of("node_modules/.bin/saffron")))
+        if (SystemInfo.isWindows) return
+        val dir = Files.createTempDirectory("saffron-timeout")
+        try {
+            standInCases(dir, "")
+            var given = 0
+            val loaded = SaffronStatusService.runStatus(dir.toString(), dir.resolve("node_modules/.bin/saffron")) { handler, ms -> given = ms; handler.runProcess(ms, true) }
+            assertEquals(60_000, given)
+            assertTrue(loaded.status!!.packageInstalled)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
     /** A stand-in `saffron` in [dir] from a whole shell `case` body. */
     private fun standInCases(dir: Path, cases: String) {
         val bin = dir.resolve("node_modules/.bin/saffron")

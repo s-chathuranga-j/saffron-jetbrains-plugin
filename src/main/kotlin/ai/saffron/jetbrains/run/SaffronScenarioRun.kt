@@ -95,6 +95,26 @@ object SaffronScenarioRun {
     }
 
     /**
+     * The `--platform` a run of these [targets] under [root] launches with: blank when every scenario they hold
+     * (each file's, or the one a `file:name` target names) is an @mobile one tagged for the other platform only
+     * (platformFor), as a lens's scenario runs; else [choice]. [choice] for no target (Run all, Run tagged), a folder,
+     * an unreadable file or one with no scenario: the runner's exit 2 says why. Reads the disk.
+     */
+    fun platformForTargets(choice: String, root: String?, targets: List<String>): String {
+        if (choice.isBlank() || root == null || targets.isEmpty()) return choice
+        val tags = targets.flatMap { target ->
+            val file = fileOf(target)
+            val text = runCatching { String(Files.readAllBytes(Path.of(root).resolve(file)), Charsets.UTF_8) }.getOrNull() ?: return choice
+            val lines = text.lines()
+            val heads = headings(lines, lines.size - 1).filter { it.second != null }
+            val at = if (file == target) heads.map { it.first + 1 }
+            else listOf(lineOf(target) ?: heads.firstOrNull { it.second == target.removePrefix("$file:") }?.first?.plus(1) ?: return choice)
+            at.map { scenarioTags(text, it) }
+        }
+        return if (tags.isNotEmpty() && tags.all { platformFor(choice, it).isBlank() }) "" else choice
+    }
+
+    /**
      * [choice] for a scenario with these [tags], or blank when it is an @mobile scenario tagged @ios or @android
      * without that platform: `--platform` would leave the runner nothing to run (exit 2), so it runs on its own one.
      */

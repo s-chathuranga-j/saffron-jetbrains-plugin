@@ -39,7 +39,7 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         .addComponent(headed)
         .addComponent(rerecord)
         .addLabeledComponent(platformLabel, platform)
-        .addTooltip("The platform @mobile scenarios run on (saffron run --platform), with the browser and API scenarios beside them. All passes nothing. Shown when saffron.config.json has a mobile block.")
+        .addTooltip("The platform @mobile scenarios run on (saffron run --platform), with the browser and API scenarios beside them. Files or a scenario whose scenarios are all tagged for the other platform only run on their own platform. All passes nothing. Shown when saffron.config.json has a mobile block.")
         .addLabeledComponent("Extra arguments:", extraArgs)
         .addTooltip("Anything else saffron accepts, for example --strict or --workers 4.")
         .addLabeledComponent("Working directory:", workingDirectory)

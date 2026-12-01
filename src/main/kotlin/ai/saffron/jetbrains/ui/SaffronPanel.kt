@@ -69,7 +69,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
     }.apply {
         renderer = com.intellij.ui.SimpleListCellRenderer.create("") { ai.saffron.jetbrains.run.PLATFORM_LABELS[it] ?: it }
         accessibleContext.accessibleName = "Platform"
-        toolTipText = "The platform @mobile scenarios run on: saffron run --platform, with the browser and API scenarios beside them. All passes nothing."
+        toolTipText = "The platform @mobile scenarios run on: saffron run --platform, with the browser and API scenarios beside them. A scenario tagged for the other platform only still runs on its own platform when run alone or by file. All passes nothing."
         isVisible = false
     }
     private val platformLabel = JBLabel("Platform:").apply { isVisible = false }
@@ -91,6 +91,8 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
     private var heldFromStatus = 0
     /** Files the runner's status says do not parse (an Examples table with no rows, ...): it runs none of their scenarios. */
     private var brokenFromStatus: Set<String> = emptySet()
+    /** Per file, the scenarios whose recording the runner's status says cannot be read: the next run fails them. */
+    private var unreadableFromStatus: Map<String, List<StatusScenario>> = emptyMap()
     private var scannedRoot: java.nio.file.Path? = null
     /** The root the files on screen were scanned for. */
     private var shownRoot: java.nio.file.Path? = null
@@ -141,6 +143,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
             pendingFromStatus = load.status?.let { it.proposals.size + it.unreadableProposals.size }
             heldFromStatus = load.status?.let { st -> st.proposals.count { it.heldFromAcceptAll } + st.unreadableProposals.size } ?: 0
             brokenFromStatus = load.status?.features?.filter { it.error != null }?.map { it.path }?.toSet() ?: emptySet()
+            unreadableFromStatus = load.status?.features?.associate { f -> f.path to f.scenarios.filter { it.cacheState == "invalid" } }?.filterValues { it.isNotEmpty() } ?: emptyMap()
             // Another project chosen, or another test folder: its files, not the last one's.
             if (service.root != scannedRoot ||
                 SaffronProjectScan.testFolderMoved(service.root, state?.featuresDir, load.status?.featuresDir)
@@ -340,7 +343,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
         list.clear()
         for (f in all) {
             if (q.isNotEmpty() && !f.relativePath.lowercase().contains(q)) continue
-            list.addItem(f, fileLabel(f, f.relativePath in brokenFromStatus), f.relativePath in checked)
+            list.addItem(f, fileLabel(f, f.relativePath in brokenFromStatus, unreadableFromStatus[f.relativePath].orEmpty()), f.relativePath in checked)
         }
     }
 
@@ -364,12 +367,22 @@ internal fun filesHint(s: SaffronProjectState): String = when {
     else -> ""
 }
 
-/** A Files row: a file the runner cannot parse runs no scenario, whatever its Scenario lines count. */
-internal fun fileLabel(f: SaffronFile, broken: Boolean): String = when {
-    broken -> "${f.relativePath}   does not parse, runs nothing"
-    f.isLibrary -> "${f.relativePath}   (step sets only)"
-    f.scenarios == 1 -> "${f.relativePath}   1 scenario"
-    else -> "${f.relativePath}   ${f.scenarios} scenarios"
+/**
+ * A Files row: a file the runner cannot parse runs no scenario, whatever its Scenario lines count. A scenario whose
+ * recording the runner cannot read ([unreadable], from the status) is named with the reason: the next run fails it.
+ */
+internal fun fileLabel(f: SaffronFile, broken: Boolean, unreadable: List<StatusScenario> = emptyList()): String {
+    val label = when {
+        broken -> return "${f.relativePath}   does not parse, runs nothing"
+        f.isLibrary -> "${f.relativePath}   (step sets only)"
+        f.scenarios == 1 -> "${f.relativePath}   1 scenario"
+        else -> "${f.relativePath}   ${f.scenarios} scenarios"
+    }
+    if (unreadable.isEmpty()) return label
+    val one = unreadable.size == 1
+    val which = unreadable.joinToString("; ") { sc -> "\"${sc.name}\"" + (sc.cacheProblem?.let { ": $it" } ?: "") }
+    return "$label, ${if (one) "a recording cannot be read" else "${unreadable.size} recordings cannot be read"} ($which). " +
+        "The next run fails ${if (one) "it" else "them"}: fix the file, or re-record with saffron run --rerecord."
 }
 
 /**

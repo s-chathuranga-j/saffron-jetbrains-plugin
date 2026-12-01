@@ -32,6 +32,10 @@ class StatusScenario(
     val cached: Boolean = false,
     val proposal: Boolean = false,
     val lastStatus: String? = null,
+    /** "missing", "valid", "stale" or "invalid" (the recording cannot be read: the next run fails it). */
+    val cacheState: String? = null,
+    /** For "invalid": the first thing wrong with the recording, in the runner's words. */
+    val cacheProblem: String? = null,
 )
 
 class StatusFeature(
@@ -437,7 +441,7 @@ class SaffronStatusService(private val project: Project) : Disposable {
             discoverRoots()
             val shown = root
             val trusted = SaffronCommand.trusted(project)
-            val loaded = if (trusted) runStatus(shown.toString(), processes.tracked { it.runProcess(STATUS_TIMEOUT_MS, true) }) else StatusLoad(null, UNTRUSTED)
+            val loaded = if (trusted) runStatus(shown.toString()) { handler, ms -> processes.tracked { it.runProcess(ms, true) }(handler) } else StatusLoad(null, UNTRUSTED)
             // Load once the project is trusted, not only at the next refresh. The platform's
             // trust listener is experimental API, so the check (no process) repeats instead.
             if (!trusted) awaitTrust()
@@ -514,25 +518,65 @@ class SaffronStatusService(private val project: Project) : Disposable {
         fun getInstance(project: Project): SaffronStatusService = project.getService(SaffronStatusService::class.java)
 
         private const val STATUS_TIMEOUT_MS = 60_000
+        /** Without an install, npx downloads saffron-ai before the status can answer (VS Code's NPX_STATUS_TIMEOUT_MS). */
+        private const val NPX_STATUS_TIMEOUT_MS = 300_000
 
-        /** `saffron status --json` for a project directory; never throws. [run] starts the process and waits for it. */
+        /** How long a first status may take: through npx (no local runner binary) it may download saffron-ai first. */
+        internal fun statusTimeoutMs(local: Path?): Int = if (local == null) NPX_STATUS_TIMEOUT_MS else STATUS_TIMEOUT_MS
+
+        /**
+         * `saffron status --json` for a project directory; never throws. [run] starts the process and waits for it,
+         * up to the milliseconds it is given. [local] is the runner binary, null to go through npx.
+         */
         fun runStatus(
             basePath: String?,
-            run: (CapturingProcessHandler) -> ProcessOutput = { it.runProcess(STATUS_TIMEOUT_MS, true) },
+            local: Path? = SaffronCommand.localBinary(basePath),
+            run: (CapturingProcessHandler, Int) -> ProcessOutput = { handler, ms -> handler.runProcess(ms, true) },
         ): StatusLoad {
             basePath ?: return StatusLoad(null, "no project directory")
+            val timeout = statusTimeoutMs(local)
             return try {
-                val command: GeneralCommandLine = SaffronCommand.base(basePath).withParameters("status", "--json")
-                val output = run(CapturingProcessHandler(command).apply { setShouldDestroyProcessRecursively(true) })
-                if (output.exitCode != 0 || output.stdout.isBlank()) {
-                    StatusLoad(null, commandProblem(output, "status", STATUS_TIMEOUT_MS / 1000))
-                } else {
-                    StatusLoad(Gson().fromJson(output.stdout, ProjectStatus::class.java), null)
-                }
+                val command: GeneralCommandLine = SaffronCommand.base(basePath, local).withParameters("status", "--json")
+                statusOf(run(CapturingProcessHandler(command).apply { setShouldDestroyProcessRecursively(true) }, timeout), timeout)
+            } catch (e: com.intellij.execution.process.ProcessNotCreatedException) {
+                StatusLoad(null, NODE_MISSING)
             } catch (e: Exception) {
                 StatusLoad(null, e.message ?: e.toString())
             }
         }
+    }
+}
+
+/** No node or npx to start the runner with. */
+internal const val NODE_MISSING = "Node.js was not found: install Node 22.12 or later, then npm i -D saffron-ai in the project."
+
+/** An installed runner's `env node` with no node on the PATH, or cmd.exe with no node or npx. */
+private val NO_NODE = Regex("""\bnode: No such file or directory|'(node|npx)' is not recognized as an internal or external command""")
+
+/**
+ * A finished `saffron status --json` read: the status, or why there is none in one sentence with the next step. A
+ * runner too old for `--json`, output that is not the status (empty, or something else first: its first line), else
+ * [commandProblem].
+ */
+internal fun statusOf(output: ProcessOutput, timeoutMs: Int): StatusLoad {
+    fun problem(text: String) = StatusLoad(null, text)
+    if (output.isTimeout) return problem(commandProblem(output, "status", timeoutMs / 1000))
+    if (output.exitCode != 0) {
+        return problem(
+            when {
+                NO_NODE.containsMatchIn(output.stderr) -> NODE_MISSING
+                output.stderr.contains("unknown option", ignoreCase = true) -> "This saffron-ai is too old for the plugin: update it with npm i -D saffron-ai@latest."
+                else -> commandProblem(output, "status", timeoutMs / 1000)
+            },
+        )
+    }
+    val first = output.stdout.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        ?: return problem("saffron status printed nothing: run npx saffron status in a terminal to see why.")
+    val notStatus = problem("saffron status printed something other than its JSON, starting \"${if (first.length > 120) first.take(120) + "..." else first}\": run npx saffron status in a terminal to see it.")
+    return try {
+        Gson().fromJson(output.stdout, ProjectStatus::class.java)?.let { StatusLoad(it, null) } ?: notStatus
+    } catch (e: com.google.gson.JsonParseException) {
+        notStatus
     }
 }
 

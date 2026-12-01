@@ -539,6 +539,17 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
         assertEquals("features/a.saffron   does not parse, runs nothing", ai.saffron.jetbrains.ui.fileLabel(outline, true))
     }
 
+    // A broken recording passed for an unrecorded one, while the runner's next run fails it (2026-12-01 review).
+    fun `test a recording the runner cannot read is named on its file's row, with the reason`() {
+        val f = fixture().features[0]
+        val unreadable = f.scenarios.filter { it.cacheState == "invalid" }
+        assertEquals(listOf("Login errors"), unreadable.map { it.name })
+        assertEquals(
+            "features/login.saffron   2 scenarios, a recording cannot be read (\"Login errors\": steps[0].actions: expected an array). The next run fails it: fix the file, or re-record with saffron run --rerecord.",
+            ai.saffron.jetbrains.ui.fileLabel(ai.saffron.jetbrains.ui.SaffronFile("features/login.saffron", 2, 0), false, unreadable),
+        )
+    }
+
     fun `test a Run lens works while the IDE indexes`() {
         assertTrue(ActionManager.getInstance().getAction("saffron.runScenario") is com.intellij.openapi.project.DumbAware)
     }
@@ -1406,6 +1417,19 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
         service.platform = ""
         assertEquals(listOf("run"), args(SaffronRunner.prepare(project, "Saffron: run all") {}))
         assertSame(made, contextAt(vf, null).findExisting())
+    }
+
+    fun `test a run on files whose scenarios are all tagged for the other platform launches without --platform`() = withPlatformProject("""{"mobile":{"ios":{"bundleId":"a","device":"P"},"android":{"apk":"a.apk"}}}""") { base ->
+        Files.writeString(base.resolve("features/droid.feature"), "@mobile @android\nFeature: D\n  Scenario: One\n    When I tap\n  Scenario: Two\n    When I tap\n")
+        val root = FileUtil.toSystemIndependentName(base.toString())
+        fun launched(paths: String) = SaffronCommand.forConfiguration(newConfiguration().apply { workingDirectory = root; platform = "ios"; this.paths = paths }, windows = false).parametersList.list.dropWhile { it != "run" }
+        // A file, or a selection of such files, runs on its own platform, as a lens's scenario does.
+        assertEquals(listOf("run", "--", "features/droid.feature"), launched("features/droid.feature"))
+        assertEquals(listOf("run", "--", "features/droid.feature", "features/p.saffron:Droid"), launched("features/droid.feature features/p.saffron:Droid"))
+        // A file with a scenario on iOS or the browser keeps it; so do Run all, Run tagged and a folder.
+        assertEquals(listOf("run", "--platform", "ios", "--", "features/droid.feature", "features/p.saffron"), launched("features/droid.feature features/p.saffron"))
+        assertEquals(listOf("run", "--platform", "ios"), launched(""))
+        assertEquals(listOf("run", "--platform", "ios", "--", "features"), launched("features"))
     }
 
     fun `test the Platform choice is offered and passed only where saffron config json sets it up`() {
