@@ -44,6 +44,7 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
         configuration.headed = false
         configuration.rerecord = false
         configuration.extraArgs = ""
+        configuration.platform = platform(context, root, scenario)
         // A by-line target is found again from its scenario's name and place among that name's at launch.
         configuration.scenario = scenario?.takeIf { it.byLine }?.name
         configuration.scenarioIndex = scenario?.takeIf { it.byLine }?.index ?: -1
@@ -68,7 +69,15 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
             samePaths &&
             configuration.tags.isBlank() &&
             // Right-click Run is a plain run: not a lens's Replay only or Headed configuration, a re-record, or one with arguments of its own.
-            !configuration.replayOnly && !configuration.headed && !configuration.rerecord && configuration.extraArgs.isBlank()
+            !configuration.replayOnly && !configuration.headed && !configuration.rerecord && configuration.extraArgs.isBlank() &&
+            // Made under another Platform choice: not what Run means now.
+            configuration.platform == platform(context, root, scenario)
+    }
+
+    /** The project's Platform choice where [root] sets it up, left off for a caret scenario tagged for the other platform only. No disk read. */
+    private fun platform(context: ConfigurationContext, root: String, scenario: Caret?): String {
+        val choice = SaffronStatusService.getInstance(context.project).platformFor(Path.of(root))
+        return scenario?.let { SaffronScenarioRun.platformFor(choice, it.tags) } ?: choice
     }
 
     /**
@@ -108,7 +117,7 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
         scenario?.let { s -> relativePaths(root, target).map { SaffronScenarioRun.target(it, s.name, s.line, s.twice) } } ?: relativePaths(root, target)
 
     /** The scenario at the caret: its name, 1-based line, whether another has its name, and its place among those of its name. */
-    private class Caret(val name: String, val line: Int, val twice: Boolean, val index: Int) {
+    private class Caret(val name: String, val line: Int, val twice: Boolean, val index: Int, val tags: Set<String>) {
         /** Run by its line: the runner would read the name as lines, or take the first of its name. */
         val byLine: Boolean get() = SaffronScenarioRun.byLine(name, twice)
     }
@@ -122,7 +131,7 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
         if (FileDocumentManager.getInstance().getFile(editor.document) != target) return null
         val text = editor.document.immutableCharSequence
         val (name, line) = SaffronScenarioRun.scenarioAt(text, editor.caretModel.logicalPosition.line) ?: return null
-        return Caret(name, line, SaffronScenarioRun.named(text, name) > 1, SaffronScenarioRun.indexAt(text, name, line)).takeIf { runsScenarios(context, root) }
+        return Caret(name, line, SaffronScenarioRun.named(text, name) > 1, SaffronScenarioRun.indexAt(text, name, line), SaffronScenarioRun.scenarioTags(text, line)).takeIf { runsScenarios(context, root) }
     }
 
     /**

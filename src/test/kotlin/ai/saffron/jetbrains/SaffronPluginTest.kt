@@ -2514,4 +2514,56 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertEquals("the scenario no longer runs on that platform", ai.saffron.jetbrains.ui.orphanReason(ai.saffron.jetbrains.ui.StatusOrphan(reason = "platform-dropped")))
         assertEquals("it names no scenario", ai.saffron.jetbrains.ui.orphanReason(ai.saffron.jetbrains.ui.StatusOrphan(reason = "unknown")))
     }
+
+    fun `test the Files tab shows the Platform choice with a mobile block, offering the configured platforms, and keeps it`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val service = SaffronStatusService.getInstance(project)
+        try {
+            standInCases(base, "")
+            Files.createDirectories(base.resolve("features"))
+            Files.writeString(base.resolve("saffron.config.json"), """{"mobile":{"android":{"apk":"a.apk"}}}""")
+            Files.writeString(base.resolve("features/b.saffron"), "Feature: B\n  Scenario: S\n")
+            service.discoverRoots()
+            val panel = ai.saffron.jetbrains.ui.SaffronPanel(project, testRootDisposable)
+            PlatformTestUtil.waitWithEventsDispatching("no Platform choice", { panel.platform.isVisible }, 60)
+            assertEquals(listOf("", "android"), (0 until panel.platform.model.size).map { panel.platform.model.getElementAt(it) })
+            panel.platform.selectedItem = "android"
+            assertEquals("android", service.platform)
+            assertEquals("android", PropertiesComponent.getInstance(project).getValue("ai.saffron.jetbrains.platform"))
+            // Without a mobile block it is hidden, and the kept choice is passed nowhere.
+            panel.showPlatforms(null)
+            assertFalse(panel.platform.isVisible)
+            assertEquals("android", service.platform)
+        } finally {
+            service.platform = ""
+            Files.deleteIfExists(base.resolve("saffron.config.json"))
+            base.resolve("features").toFile().deleteRecursively()
+            base.resolve("node_modules").toFile().deleteRecursively()
+        }
+    }
+
+    // saffron-ai after 1.6.0: totals carry unpricedSessions and tokensIncompleteSessions, absent when zero.
+    fun `test a run's cost says how many sessions reported no price, and when token counts are a floor`() {
+        val root = Files.createTempDirectory("saffron-unpriced").toRealPath()
+        try {
+            Files.createDirectories(root.resolve(".saffron/reports"))
+            Files.writeString(root.resolve("saffron.config.json"), "{}")
+            fun line(totals: String): String? {
+                Files.writeString(root.resolve(".saffron/reports/latest.json"), """{"totals":{"green":1,"yellow":0,"red":0,$totals}}""")
+                return SaffronProjectScan.scan(root.toString()).lastRun?.summary("")
+            }
+            assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $1.23", line(""""aiCalls":3,"costUsd":1.23"""))
+            assertEquals(
+                "Last run: 1 passed · 0 pending review · 0 failed · $1.23, plus 2 sessions with no price reported · tokens incomplete for 1 stopped session",
+                line(""""aiCalls":3,"costUsd":1.23,"unpricedSessions":2,"tokensIncompleteSessions":1"""),
+            )
+            // No price at all: "cost not reported" already says it.
+            assertEquals("Last run: 1 passed · 0 pending review · 0 failed · cost not reported", line(""""aiCalls":3,"costUsd":0,"unpricedSessions":3"""))
+            val ci = viewRows(Gson().fromJson(viewed.replace(""""costUsd":0.42}""", """"costUsd":0.42,"unpricedSessions":1}"""), RunView::class.java), null)
+            assertEquals("14 AI calls · $0.42, plus 1 session with no price reported", node(ci[1]).detail)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
 }

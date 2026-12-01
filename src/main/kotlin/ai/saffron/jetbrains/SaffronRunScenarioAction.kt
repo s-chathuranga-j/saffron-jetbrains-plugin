@@ -58,6 +58,8 @@ class SaffronRunScenarioAction : LSPCommandAction(), DumbAware {
             // The language server can be another project's saffron-ai than the one this runs.
             val runs = SaffronScenarioRun.runnerRunsScenarios(argument.root)
             val index = SaffronScenarioRun.indexOnDisk(argument.root, argument.target, argument.scenario)
+            // The project's Platform choice, left off for a scenario tagged for the other platform only.
+            val platform = SaffronScenarioRun.platformOnDisk(ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(project).platform, argument.root, argument.target, argument.scenario)
             ApplicationManager.getApplication().invokeLater({
                 if (!runs) {
                     NotificationGroupManager.getInstance().getNotificationGroup("Saffron")
@@ -69,7 +71,7 @@ class SaffronRunScenarioAction : LSPCommandAction(), DumbAware {
                         .notify(project)
                     return@invokeLater
                 }
-                val settings = SaffronScenarioRun.configuration(project, argument.root, argument.target, argument.scenario, argument.mode, index)
+                val settings = SaffronScenarioRun.configuration(project, argument.root, argument.target, argument.scenario, argument.mode, index, platform)
                 ProgramRunnerUtil.executeConfiguration(settings, DefaultRunExecutor.getRunExecutorInstance())
             }, project.disposed)
         }

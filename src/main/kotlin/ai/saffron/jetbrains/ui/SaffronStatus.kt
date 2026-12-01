@@ -370,10 +370,36 @@ class SaffronStatusService(private val project: Project) : Disposable {
     var featuresDirs: Map<Path, Path> = emptyMap()
         private set
 
+    /** Each of [roots]' platforms for `--platform` (null without a mobile block), read when it was discovered. */
+    @Volatile
+    var mobilePlatforms: Map<Path, List<String>?> = emptyMap()
+        private set
+
+    /**
+     * The project's Platform choice for every run the plugin starts: "ios", "android", or blank for all. Kept per IDE
+     * project, as the chosen root is.
+     */
+    var platform: String
+        get() = PropertiesComponent.getInstance(project).getValue(PLATFORM_KEY, "").takeIf { it in SaffronProjectScan.PLATFORMS } ?: ""
+        set(value) = PropertiesComponent.getInstance(project).setValue(PLATFORM_KEY, value, "")
+
+    /** [platform] where [root] sets it up, else blank: the runner refuses `--platform` for a platform it does not (exit 2). No disk read. */
+    fun platformFor(root: Path): String = platform.takeIf { it in cachedPlatforms(root)?.value.orEmpty() } ?: ""
+
+    /** [root]'s entry in [mobilePlatforms], or null for a folder not discovered as a Saffron project. */
+    private fun cachedPlatforms(root: Path): Map.Entry<Path, List<String>?>? {
+        val at = root.toAbsolutePath().normalize()
+        return mobilePlatforms.entries.firstOrNull { it.key.toAbsolutePath().normalize() == at }
+    }
+
+    /** The platforms [dir] sets up (null without a mobile block): from what discovery read, the disk only for a folder it did not find. */
+    fun platformsOf(dir: Path): List<String>? = cachedPlatforms(dir).let { if (it != null) it.value else SaffronProjectScan.mobilePlatforms(dir) }
+
     /** Walks the file system: call off the EDT. */
     fun discoverRoots(): List<Path> =
         (project.basePath?.let { SaffronRoots.discover(Path.of(it)) } ?: emptyList()).also { found ->
             featuresDirs = found.associateWith { SaffronProjectScan.featuresDir(it) }
+            mobilePlatforms = found.associateWith { SaffronProjectScan.mobilePlatforms(it) }
             roots = found
         }
 
@@ -475,6 +501,7 @@ class SaffronStatusService(private val project: Project) : Disposable {
 
     companion object {
         private const val ROOT_KEY = "ai.saffron.jetbrains.root"
+        private const val PLATFORM_KEY = "ai.saffron.jetbrains.platform"
         private const val UNTRUSTED_RECHECK_MS = 2_000
 
         /** Shown instead of running anything in a project the user has not trusted. */

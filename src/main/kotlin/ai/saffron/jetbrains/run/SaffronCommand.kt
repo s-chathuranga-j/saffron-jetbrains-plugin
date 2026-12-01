@@ -159,6 +159,7 @@ object SaffronCommand {
                 if (c.replayOnly && !c.rerecord) args += "--no-agent"
                 if (c.headed) args += "--headed"
                 if (c.rerecord) args += "--rerecord"
+                if (c.platform.isNotBlank()) args += listOf("--platform", c.platform)
                 if (c.extraArgs.isNotBlank()) args += ParametersListUtil.parse(c.extraArgs.trim())
                 // The targets last, after `--`, as the VS Code extension runs them: a file named -wip.saffron is a file, never an option.
                 splitPaths(c.paths).takeIf { it.isNotEmpty() }?.let { args += listOf("--") + it.map(target) }

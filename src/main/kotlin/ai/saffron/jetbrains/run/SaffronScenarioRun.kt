@@ -39,7 +39,7 @@ object SaffronScenarioRun {
      * name of its own: rewriting that one's configuration would change what
      * its Run tab reruns.
      */
-    fun configuration(project: Project, root: String, target: String, scenario: String, mode: String, index: Int = 0): RunnerAndConfigurationSettings {
+    fun configuration(project: Project, root: String, target: String, scenario: String, mode: String, index: Int = 0, platform: String = ""): RunnerAndConfigurationSettings {
         val dir = FileUtil.toSystemIndependentName(root)
         val paths = SaffronCommand.joinPaths(listOf(target))
         val file = fileOf(target)
@@ -56,6 +56,7 @@ object SaffronScenarioRun {
             it.paths = paths
             it.replayOnly = mode == "replay"
             it.headed = mode == "headed"
+            it.platform = platform
             // A by-line target is found again from its scenario's name and place at launch (refreshByLine).
             if (lineOf(target) != null) {
                 it.scenario = scenario
@@ -81,6 +82,64 @@ object SaffronScenarioRun {
 
     /** The line of a `file:LINE` target; null for a file, or a scenario by name (one ending `10:30` included). */
     private fun lineOf(target: String): Int? = fileOf(target).takeIf { it != target }?.let { target.removePrefix("$it:").toIntOrNull() }
+
+    /**
+     * The `--platform` a lens's scenario runs with: the project's [choice] where [root]'s saffron.config.json sets it
+     * up, unless the scenario is an @mobile one tagged for the other platform only (platformFor). Reads the disk.
+     */
+    fun platformOnDisk(choice: String, root: String, target: String, name: String): String {
+        if (choice.isBlank() || choice !in SaffronProjectScan.mobilePlatforms(Path.of(root)).orEmpty()) return ""
+        val text = runCatching { String(Files.readAllBytes(Path.of(root).resolve(fileOf(target))), Charsets.UTF_8) }.getOrNull() ?: return choice
+        val line = lineOf(target) ?: text.lines().let { lines -> headings(lines, lines.size - 1).firstOrNull { it.second == name }?.first?.plus(1) } ?: return choice
+        return platformFor(choice, scenarioTags(text, line))
+    }
+
+    /**
+     * [choice] for a scenario with these [tags], or blank when it is an @mobile scenario tagged @ios or @android
+     * without that platform: `--platform` would leave the runner nothing to run (exit 2), so it runs on its own one.
+     */
+    fun platformFor(choice: String, tags: Set<String>): String {
+        if (choice.isBlank() || "@mobile" !in tags) return choice
+        val only = SaffronProjectScan.PLATFORMS.filter { "@$it" in tags }
+        return if (only.isEmpty() || choice in only) choice else ""
+    }
+
+    /**
+     * The tags of the scenario whose keyword is on 1-based [line], as the runner gathers them: the feature's, its
+     * Rule's, its own and its Examples blocks'. Empty for a line with no scenario.
+     * ponytail: an Outline takes every Examples block's tags at once, as the VS Code extension does; rows that disagree are refused by the runner.
+     */
+    fun scenarioTags(text: CharSequence, line: Int): Set<String> {
+        val lines = text.lines()
+        val literal = SaffronProjectScan.docstringMask(lines)
+        val scenario = SaffronProjectScan.scenarioKeywords(lines)
+        val examples = SaffronProjectScan.keywords(lines, 2)
+        val feature = SaffronProjectScan.keywords(lines, 4)
+        val rule = SaffronProjectScan.keywords(lines, 6)
+        val other = SaffronProjectScan.blockKeywords(lines) + listOf("StepSet", "Fixture")
+        fun starts(t: String, keywords: List<String>) = keywords.any { t.startsWith("$it:") }
+        var pending = mutableListOf<String>()
+        var featureTags = emptyList<String>()
+        var ruleTags = emptyList<String>()
+        var found: MutableSet<String>? = null
+        for ((i, raw) in lines.withIndex()) {
+            val t = raw.trim()
+            if (literal.getOrElse(i) { false } || t.isEmpty() || t.startsWith("#")) continue
+            if (t.startsWith("@")) {
+                pending += t.split(Regex("\\s#"))[0].split("@").drop(1).map { "@" + it.trim() }
+                continue
+            }
+            when {
+                starts(t, scenario) -> if (found != null) return found else if (i + 1 == line) found = (featureTags + ruleTags + pending).toMutableSet()
+                starts(t, examples) -> found?.addAll(pending)
+                starts(t, feature) -> { featureTags = pending.toList(); ruleTags = emptyList() }
+                starts(t, rule) -> if (found != null) return found else ruleTags = pending.toList()
+                starts(t, other) -> if (found != null) return found
+            }
+            pending = mutableListOf()
+        }
+        return found ?: emptySet()
+    }
 
     /** [indexAt] for a `file:LINE` [target] under [root], from the file on disk; 0 for any other target. Reads the disk. */
     fun indexOnDisk(root: String, target: String, name: String): Int {

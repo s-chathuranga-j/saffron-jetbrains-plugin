@@ -10,6 +10,8 @@ class SaffronRunOptions : LocatableRunConfigurationOptions() {
     var replayOnly: Boolean by property(false)
     var headed: Boolean by property(false)
     var rerecord: Boolean by property(false)
+    /** `--platform` for a run: "ios" or "android"; blank runs every platform the project sets up. */
+    var platform: String? by string("")
     var extraArgs: String? by string("")
     /** The Saffron project to run in; blank means the IDE project directory. */
     var workingDirectory: String? by string("")

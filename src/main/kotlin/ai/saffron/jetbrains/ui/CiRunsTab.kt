@@ -133,7 +133,7 @@ internal fun listedRuns(runs: CiRuns?, problem: String?): CiRuns =
 
 class CiArtifact(val name: String = "", val sizeBytes: Long = 0)
 class CiBundle(val folder: String = "", val cached: Boolean = false, val artifacts: List<CiArtifact> = emptyList(), val summaryOnly: Boolean? = null)
-class CiTotals(val green: Int = 0, val yellow: Int = 0, val red: Int = 0, val aiCalls: Int? = null, val costUsd: Double? = null)
+class CiTotals(val green: Int = 0, val yellow: Int = 0, val red: Int = 0, val aiCalls: Int? = null, val costUsd: Double? = null, val unpricedSessions: Int? = null)
 class CiScenario(
     val feature: String = "",
     val scenario: String = "",
@@ -288,7 +288,7 @@ internal fun viewRows(view: RunView?, problem: String?, version: String? = null,
     }
     val rows = view.warnings.map { row(it, "", AllIcons.General.Warning, tooltipHtml(it)) }.toMutableList()
     view.totals?.let { t ->
-        val cost = listOfNotNull(t.aiCalls?.let { "$it AI call${if (it == 1) "" else "s"}" }, t.costUsd?.takeIf { it > 0 }?.let { "$" + "%.2f".format(it) }).joinToString(" · ")
+        val cost = listOfNotNull(t.aiCalls?.let { "$it AI call${if (it == 1) "" else "s"}" }, t.costUsd?.takeIf { it > 0 }?.let { "$" + "%.2f".format(it) + costNotes(true, t.unpricedSessions ?: 0) }).joinToString(" · ")
         // A run cut short never reads as a finished one.
         val stopped = if (view.interrupted) "Run interrupted (${view.notRun ?: "some"} not run): " else ""
         rows += row(

@@ -62,6 +62,19 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
     }
     private val replayOnly = JBCheckBox("Replay only (no AI)")
     private val headed = JBCheckBox("Headed browser")
+    /** The project's Platform choice ("" All, "ios", "android"), shown with a mobile block; every Saffron run started here passes it. */
+    internal val platform = object : com.intellij.openapi.ui.ComboBox<String>() {
+        // Its own width in the options row, not the rest of the row.
+        override fun getMaximumSize() = preferredSize
+    }.apply {
+        renderer = com.intellij.ui.SimpleListCellRenderer.create("") { ai.saffron.jetbrains.run.PLATFORM_LABELS[it] ?: it }
+        accessibleContext.accessibleName = "Platform"
+        toolTipText = "The platform @mobile scenarios run on: saffron run --platform, with the browser and API scenarios beside them. All passes nothing."
+        isVisible = false
+    }
+    private val platformLabel = JBLabel("Platform:").apply { isVisible = false }
+    /** Set while [showPlatforms] refills [platform]: its events are not the user's choice. */
+    private var fillingPlatforms = false
     private val status = JBLabel()
     private val pending = JBLabel()
     private val hint = JBLabel()
@@ -161,7 +174,12 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
             add(replayOnly)
             add(javax.swing.Box.createHorizontalStrut(12))
             add(headed)
+            add(javax.swing.Box.createHorizontalStrut(12))
+            add(platformLabel)
+            add(javax.swing.Box.createHorizontalStrut(4))
+            add(platform)
         }
+        platform.addActionListener { if (!fillingPlatforms) service.platform = (platform.selectedItem as? String).orEmpty() }
         val top = JPanel(BorderLayout()).apply {
             add(options, BorderLayout.NORTH)
             add(JPanel(BorderLayout()).apply { border = JBUI.Borders.empty(0, 6, 4, 6); add(search, BorderLayout.CENTER) }, BorderLayout.SOUTH)
@@ -290,6 +308,22 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
             else -> "$pendingCount proposals pending review$held (Accept All Proposals, or saffron accept)."
         }
         hint.text = filesHint(s)
+        showPlatforms(s.mobilePlatforms)
+    }
+
+    /** The Platform choice: hidden without a mobile block, else All and the platforms the config sets up. */
+    internal fun showPlatforms(configured: List<String>?) {
+        fillingPlatforms = true
+        try {
+            val offered = listOf("") + configured.orEmpty()
+            platform.model = javax.swing.DefaultComboBoxModel(offered.toTypedArray())
+            // A kept choice the config no longer sets up shows, and runs, as All.
+            platform.selectedItem = service.platform.takeIf { it in offered } ?: ""
+            platform.isVisible = configured != null
+            platformLabel.isVisible = configured != null
+        } finally {
+            fillingPlatforms = false
+        }
     }
 
     /** The shown files' ticks into [checked]; files the search hides keep theirs. */

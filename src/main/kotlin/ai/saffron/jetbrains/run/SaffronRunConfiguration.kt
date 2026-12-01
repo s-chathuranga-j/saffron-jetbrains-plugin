@@ -8,6 +8,8 @@ import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.openapi.options.SettingsEditor
+import ai.saffron.jetbrains.ui.SaffronProjectScan
+import ai.saffron.jetbrains.ui.SaffronStatusService
 import com.intellij.openapi.project.Project
 import java.io.File
 import java.nio.file.Path
@@ -46,6 +48,11 @@ class SaffronRunConfiguration(project: Project, factory: ConfigurationFactory, n
     var rerecord: Boolean
         get() = options.rerecord
         set(value) { options.rerecord = value }
+
+    /** `saffron run --platform`: "ios" or "android", or blank for every platform saffron.config.json sets up. */
+    var platform: String
+        get() = options.platform?.trim() ?: ""
+        set(value) { options.platform = value }
 
     var extraArgs: String
         get() = options.extraArgs ?: ""
@@ -91,6 +98,11 @@ class SaffronRunConfiguration(project: Project, factory: ConfigurationFactory, n
         }
         val dir = resolvedWorkingDirectory ?: throw RuntimeConfigurationError("The project has no directory to run in")
         if (!File(dir).isDirectory) throw RuntimeConfigurationError("The working directory $dir does not exist")
+        // The runner refuses a platform its config does not set up (exit 2): said here, before it starts.
+        // From what the plugin loaded: the config is read again only to word a refusal.
+        if (command == "run" && platform.isNotBlank() && platform !in SaffronStatusService.getInstance(project).platformsOf(Path.of(dir)).orEmpty()) {
+            throw RuntimeConfigurationError(SaffronProjectScan.platformProblem(Path.of(dir), platform) ?: "--platform $platform: saffron.config.json does not set it up")
+        }
     }
 
     override fun suggestedName(): String = SaffronCommand.describe(this)

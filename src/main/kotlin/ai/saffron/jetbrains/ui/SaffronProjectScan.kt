@@ -25,6 +25,15 @@ data class SaffronFile(val relativePath: String, val scenarios: Int, val stepSet
 /** "2 failed (1 more not run)": a red the app did not cause is not run, as the runner's status and results page say. */
 internal fun failedCount(red: Int, blocked: Int): String = "${maxOf(0, red - blocked)} failed" + if (blocked > 0) " ($blocked more not run)" else ""
 
+/**
+ * The runner's unpricedNote and tokensNote (src/report/summary.ts): ", plus 2 sessions with no price reported" beside a
+ * dollar total ([priced]), " · tokens incomplete for 1 stopped session" when token counts are a floor. Nothing for a
+ * report without the counts (an older runner, or none to note).
+ */
+internal fun costNotes(priced: Boolean, unpriced: Int, incomplete: Int = 0): String =
+    (if (unpriced > 0 && priced) ", plus $unpriced session${if (unpriced == 1) "" else "s"} with no price reported" else "") +
+        (if (incomplete > 0) " · tokens incomplete for $incomplete stopped session${if (incomplete == 1) "" else "s"}" else "")
+
 /** Totals of the latest run, from `.saffron/reports/latest.json`. */
 /** [costUsd] is null when the provider reports no price (Codex, Antigravity, Cursor): never a measured $0. */
 data class LastRun(
@@ -42,10 +51,14 @@ data class LastRun(
     val teardownFailed: Boolean = false,
     /** Rows a run of named scenarios kept from earlier runs: the counts above are this run's alone. */
     val earlierRows: Int = 0,
+    /** Sessions that did AI work and reported no price, which [costUsd] leaves out (saffron-ai after 1.6.0); 0 when absent. */
+    val unpricedSessions: Int = 0,
+    /** Sessions stopped before their final usage: the token counts are a floor; 0 when absent. */
+    val tokensIncompleteSessions: Int = 0,
 ) {
     /** The panel's line: an interrupted run never reads as a finished one. */
     fun summary(ago: String): String {
-        val cost = costUsd?.let { "$" + "%.2f".format(it) } ?: "cost not reported"
+        val cost = (costUsd?.let { "$" + "%.2f".format(it) } ?: "cost not reported") + costNotes(costUsd != null, unpricedSessions, tokensIncompleteSessions)
         val stopped = if (interrupted) "Run interrupted (${notRun ?: "some"} not run): " else "Last run: "
         return "$stopped$green passed · $yellow pending review · ${failedCount(red, blocked)} · $cost$ago" + (if (teardownFailed) " · teardown failed" else "") +
             if (earlierRows > 0) " · this run; $earlierRows more in the report from earlier runs" else ""
@@ -72,6 +85,8 @@ data class SaffronProjectState(
     val packageInstalled: Boolean,
     /** The test folder [files] were scanned in. */
     val featuresDir: Path? = null,
+    /** The platforms saffron.config.json sets up for `--platform`; null without a mobile block. */
+    val mobilePlatforms: List<String>? = null,
     /** Why the runner refuses the config's `db` (every command stops on it), or null. */
     val configProblem: String? = null,
 )
@@ -144,8 +159,38 @@ object SaffronProjectScan {
             pendingProposals = countProposals(base.resolve(".saffron/proposals")),
             packageInstalled = SaffronCommand.installedPackage(base.toString()) != null,
             featuresDir = features,
+            mobilePlatforms = mobilePlatforms(base),
             configProblem = configProblem(base),
         )
+    }
+
+    /**
+     * The runner's configuredPlatforms (src/mobile/settings.ts): the platforms `--platform` may name, mobile.platforms
+     * when it is listed, else each of mobile.ios and mobile.android set up. Null without a mobile block (then @mobile
+     * is a browser tag), and for a config that cannot be read.
+     */
+    fun mobilePlatforms(base: Path): List<String>? = runCatching {
+        val mobile = JsonParser.parseString(Files.readString(base.resolve("saffron.config.json")).removePrefix("\uFEFF")).asJsonObject.get("mobile")
+        if (mobile == null || !mobile.isJsonObject) return null
+        val m = mobile.asJsonObject
+        val listed = m.get("platforms")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { runCatching { it.asString }.getOrNull() }
+        (listed ?: PLATFORMS.filter { m.has(it) }).filter { it in PLATFORMS }
+    }.getOrNull()
+
+    /** The two device platforms. */
+    val PLATFORMS = listOf("ios", "android")
+
+    /** Why the runner refuses `--platform [platform]` in the project at [base], in its words; null for blank or one it sets up. */
+    fun platformProblem(base: Path, platform: String): String? {
+        if (platform.isBlank()) return null
+        if (platform !in PLATFORMS) return "--platform must be ios or android, not \"$platform\""
+        if (platform in mobilePlatforms(base).orEmpty()) return null
+        // A block left out of mobile.platforms is set up, only not listed: the way out is the list.
+        val block = runCatching {
+            JsonParser.parseString(Files.readString(base.resolve("saffron.config.json")).removePrefix("\uFEFF")).asJsonObject.getAsJsonObject("mobile")?.has(platform) == true
+        }.getOrDefault(false)
+        return if (block) "--platform $platform: mobile.platforms in saffron.config.json does not list $platform: add it"
+        else "--platform $platform: saffron.config.json sets up no mobile.$platform device"
     }
 
     /** The project's saffron.config.json `db` problem, as the runner words it; null without one, or for a file that is not JSON. */
@@ -246,6 +291,11 @@ object SaffronProjectScan {
     /** The Scenario and Scenario Outline keywords of [lines]' Gherkin language (English without one). */
     internal fun scenarioKeywords(lines: List<String>): List<String> =
         (SCENARIO_KEYWORDS[languageOf(lines)] ?: SCENARIO_KEYWORDS["en"].orEmpty()).take(2).flatten()
+
+    /** One of the file's keyword groups: 2 Examples, 4 Feature, 6 Rule. */
+    internal fun keywords(lines: List<String>, group: Int): List<String> =
+        (SCENARIO_KEYWORDS[languageOf(lines)] ?: SCENARIO_KEYWORDS["en"])?.getOrNull(group)
+            ?: mapOf(2 to listOf("Examples", "Scenarios"), 4 to listOf("Feature", "Business Need", "Ability"), 6 to listOf("Rule"))[group].orEmpty()
 
     /** The file's Feature, Background and Rule keywords: the blocks that are no scenario. */
     internal fun blockKeywords(lines: List<String>): List<String> =
@@ -348,6 +398,8 @@ object SaffronProjectScan {
                 teardownFailed = teardownFailed(root),
                 blocked = rows.count { it.get("status")?.asString == "red" && it.get("blocked")?.isJsonPrimitive == true },
                 earlierRows = earlier,
+                unpricedSessions = t.get("unpricedSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,
+                tokensIncompleteSessions = t.get("tokensIncompleteSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,
             )
         }.getOrNull()
     }

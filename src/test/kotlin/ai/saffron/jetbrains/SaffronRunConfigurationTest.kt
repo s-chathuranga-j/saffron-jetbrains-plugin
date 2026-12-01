@@ -1347,4 +1347,113 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             dir.toFile().deleteRecursively()
         }
     }
+
+    // saffron run --platform ios|android (saffron-ai 1.6.0): the project's Platform choice on every run the plugin starts.
+    private val platformFeature = "Feature: P\n  Scenario: Web\n    When I go\n  @mobile\n  Scenario: Both\n    When I tap\n  @mobile @android\n  Scenario: Droid\n    When I tap\n"
+
+    private fun withPlatformProject(config: String, body: (Path) -> Unit) {
+        val base = Path.of(project.basePath!!)
+        val service = SaffronStatusService.getInstance(project)
+        try {
+            Files.createDirectories(base.resolve("features"))
+            Files.writeString(base.resolve("saffron.config.json"), config)
+            Files.writeString(base.resolve("features/p.saffron"), platformFeature)
+            service.discoverRoots()
+            body(base)
+        } finally {
+            service.platform = ""
+            RunManager.getInstance(project).getConfigurationSettingsList(SaffronConfigurationType.INSTANCE).forEach(RunManager.getInstance(project)::removeConfiguration)
+            Files.deleteIfExists(base.resolve("saffron.config.json"))
+            base.resolve("features").toFile().deleteRecursively()
+            service.discoverRoots()
+        }
+    }
+
+    fun `test the Platform choice is kept per project and passed on every launch path`() = withPlatformProject("""{"mobile":{"ios":{"bundleId":"a","device":"P"},"android":{"apk":"a.apk"}}}""") { base ->
+        val service = SaffronStatusService.getInstance(project)
+        val root = FileUtil.toSystemIndependentName(base.toString())
+        service.platform = "ios"
+        assertEquals("ios", com.intellij.ide.util.PropertiesComponent.getInstance(project).getValue("ai.saffron.jetbrains.platform"))
+        assertEquals("ios", service.platform)
+        val ios = listOf("--platform", "ios")
+        fun args(s: com.intellij.execution.RunnerAndConfigurationSettings) = SaffronCommand.arguments(s.configuration as SaffronRunConfiguration)
+        // The tool window's buttons (Run All, Run Selected, Run Tagged) all go through prepare.
+        assertEquals(listOf("run") + ios, args(SaffronRunner.prepare(project, "Saffron: run all") {}))
+        assertEquals(listOf("run") + ios + listOf("--", "features/p.saffron"), args(SaffronRunner.prepare(project, "Run features/p.saffron") { it.paths = "features/p.saffron" }))
+        assertEquals(listOf("run", "--filter", "@smoke", "--no-agent", "--headed") + ios, args(SaffronRunner.prepare(project, "Saffron: run @smoke") { it.tags = "@smoke"; it.replayOnly = true; it.headed = true }))
+        // Run lenses: Run, Replay only, Headed; a scenario tagged for Android only runs on Android, without the flag.
+        for (mode in listOf("run", "replay", "headed")) {
+            val p = SaffronScenarioRun.platformOnDisk(service.platform, root, "features/p.saffron:Web", "Web")
+            assertTrue(mode, args(SaffronScenarioRun.configuration(project, root, "features/p.saffron:Web", "Web", mode, platform = p)).containsAll(ios))
+        }
+        assertEquals("ios", SaffronScenarioRun.platformOnDisk("ios", root, "features/p.saffron:Both", "Both"))
+        assertEquals("", SaffronScenarioRun.platformOnDisk("ios", root, "features/p.saffron:Droid", "Droid"))
+        assertEquals("", SaffronScenarioRun.platformOnDisk("ios", root, "features/p.saffron:8", ""))
+        assertEquals("android", SaffronScenarioRun.platformOnDisk("android", root, "features/p.saffron:Droid", "Droid"))
+        // Right-click Run (Explorer, editor) and the gutter's run on the scenario at the caret.
+        val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base.resolve("features/p.saffron"))!!
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        fun offered(line: Int?) = (contextAt(vf, line).configurationsFromContext ?: emptyList()).mapNotNull { it.configuration as? SaffronRunConfiguration }.single()
+        assertEquals(listOf("run") + ios + listOf("--", "features/p.saffron"), SaffronCommand.arguments(offered(null)))
+        assertEquals(listOf("run") + ios + listOf("--", "features/p.saffron:Both"), SaffronCommand.arguments(offered(5)))
+        assertEquals(listOf("run", "--", "features/p.saffron:Droid"), SaffronCommand.arguments(offered(8)))
+        // A configuration made under another choice is not what right-click Run reuses now.
+        val made = RunManager.getInstance(project).createConfiguration("Run p.saffron", SaffronConfigurationType.INSTANCE.factory)
+        (made.configuration as SaffronRunConfiguration).apply { workingDirectory = root; paths = "features/p.saffron" }
+        RunManager.getInstance(project).addConfiguration(made)
+        assertNotSame(made, contextAt(vf, null).findExisting())
+        // All passes nothing.
+        service.platform = ""
+        assertEquals(listOf("run"), args(SaffronRunner.prepare(project, "Saffron: run all") {}))
+        assertSame(made, contextAt(vf, null).findExisting())
+    }
+
+    fun `test the Platform choice is offered and passed only where saffron config json sets it up`() {
+        withPlatformProject("{}") { base ->
+            val service = SaffronStatusService.getInstance(project)
+            service.platform = "ios"
+            assertNull(SaffronProjectScan.mobilePlatforms(base))
+            assertEquals(listOf("run"), SaffronCommand.arguments(SaffronRunner.prepare(project, "Saffron: run all") {}.configuration as SaffronRunConfiguration))
+            assertEquals("", SaffronScenarioRun.platformOnDisk("ios", FileUtil.toSystemIndependentName(base.toString()), "features/p.saffron:Both", "Both"))
+            // The run configuration's form hides the field without a mobile block.
+            val editor = SaffronSettingsEditor()
+            Disposer.register(testRootDisposable, editor)
+            val c = newConfiguration().apply { workingDirectory = base.toString() }
+            editor.resetFrom(c)
+            assertFalse(UIUtil.findComponentsOfType(editor.component, JLabel::class.java).single { it.text == "Platform:" }.isVisible)
+            // A platform a project does not set up is refused before the runner refuses it (exit 2).
+            c.platform = "ios"
+            assertThrows(RuntimeConfigurationError::class.java, "--platform ios: saffron.config.json sets up no mobile.ios device", ThrowableRunnable<Throwable> { c.checkConfiguration() })
+        }
+        withPlatformProject("""{"mobile":{"platforms":["android"],"ios":{"bundleId":"a","device":"P"},"android":{"apk":"a.apk"}}}""") { base ->
+            val service = SaffronStatusService.getInstance(project)
+            assertEquals(listOf("android"), SaffronProjectScan.mobilePlatforms(base))
+            service.platform = "ios"
+            assertEquals("", service.platformFor(base))
+            assertEquals(listOf("run"), SaffronCommand.arguments(SaffronRunner.prepare(project, "Saffron: run all") {}.configuration as SaffronRunConfiguration))
+            val editor = SaffronSettingsEditor()
+            Disposer.register(testRootDisposable, editor)
+            val c = newConfiguration().apply { workingDirectory = base.toString() }
+            editor.resetFrom(c)
+            assertTrue(UIUtil.findComponentsOfType(editor.component, JLabel::class.java).single { it.text == "Platform:" }.isVisible)
+            val combo = UIUtil.findComponentsOfType(editor.component, com.intellij.openapi.ui.ComboBox::class.java).single { it.model.size > 0 && it.model.getElementAt(0) == "" }
+            assertEquals(listOf("", "android"), (0 until combo.model.size).map { combo.model.getElementAt(it) })
+            combo.selectedItem = "android"
+            editor.applyTo(c)
+            assertEquals("android", c.platform)
+            c.checkConfiguration()
+            c.platform = "ios"
+            assertThrows(RuntimeConfigurationError::class.java, "--platform ios: mobile.platforms in saffron.config.json does not list ios: add it", ThrowableRunnable<Throwable> { c.checkConfiguration() })
+        }
+    }
+
+    fun `test the tags a scenario runs with are the feature's, its Rule's, its own and its Examples'`() {
+        val text = "@mobile\nFeature: F\n  Scenario: A\n    Given a\n  @ios\n  Rule: R\n    @x\n    Scenario Outline: B\n      Given <v>\n      @android\n      Examples:\n        | v |\n        | 1 |\n    Scenario: C\n"
+        assertEquals(setOf("@mobile"), SaffronScenarioRun.scenarioTags(text, 3))
+        assertEquals(setOf("@mobile", "@ios", "@x", "@android"), SaffronScenarioRun.scenarioTags(text, 8))
+        assertEquals(setOf("@mobile", "@ios"), SaffronScenarioRun.scenarioTags(text, 14))
+        assertEquals("", SaffronScenarioRun.platformFor("android", setOf("@mobile", "@ios")))
+        assertEquals("android", SaffronScenarioRun.platformFor("android", setOf("@ios")))
+        assertEquals("ios", SaffronScenarioRun.platformFor("ios", setOf("@mobile")))
+    }
 }

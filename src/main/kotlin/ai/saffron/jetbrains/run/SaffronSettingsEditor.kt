@@ -19,6 +19,11 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
     private val replayOnly = JBCheckBox("Replay only, no AI (cache misses and failures go red)")
     private val headed = JBCheckBox("Headed browser")
     private val rerecord = JBCheckBox("Re-record the selected scenarios (discards their committed caches)")
+    /** "" (All), "ios" or "android": only what the working directory's saffron.config.json sets up is offered. */
+    private val platform = ComboBox<String>().apply {
+        renderer = com.intellij.ui.SimpleListCellRenderer.create("") { PLATFORM_LABELS[it] ?: it }
+    }
+    private val platformLabel = JBLabel("Platform:")
     private val extraArgs = RawCommandLineEditor()
     private val workingDirectory = JBTextField()
 
@@ -33,6 +38,8 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         .addComponent(replayOnly)
         .addComponent(headed)
         .addComponent(rerecord)
+        .addLabeledComponent(platformLabel, platform)
+        .addTooltip("The platform @mobile scenarios run on (saffron run --platform), with the browser and API scenarios beside them. All passes nothing. Shown when saffron.config.json has a mobile block.")
         .addLabeledComponent("Extra arguments:", extraArgs)
         .addTooltip("Anything else saffron accepts, for example --strict or --workers 4.")
         .addLabeledComponent("Working directory:", workingDirectory)
@@ -56,7 +63,7 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         }
         // export reads no paths: its extra arguments (--branch) say where the bundle goes (found in review).
         paths.isEnabled = selected != "report" && selected != "prune" && selected != "export"
-        for (c in listOf(tags, replayOnly, headed, rerecord)) c.isEnabled = selected == "run"
+        for (c in listOf(tags, replayOnly, headed, rerecord, platform)) c.isEnabled = selected == "run"
     }
 
     override fun resetEditorFrom(c: SaffronRunConfiguration) {
@@ -66,6 +73,13 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         replayOnly.isSelected = c.replayOnly
         headed.isSelected = c.headed
         rerecord.isSelected = c.rerecord
+        // The configured platforms, and a value the config no longer sets up so checkConfiguration can say so.
+        val configured = c.resolvedWorkingDirectory?.let { ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(c.project).platformsOf(java.nio.file.Path.of(it)) }
+        platform.model = javax.swing.DefaultComboBoxModel((listOf("") + configured.orEmpty() + listOf(c.platform)).distinct().toTypedArray())
+        platform.selectedItem = c.platform
+        val shown = configured != null || c.platform.isNotBlank()
+        platformLabel.isVisible = shown
+        platform.isVisible = shown
         extraArgs.text = c.extraArgs
         workingDirectory.text = c.workingDirectory ?: ""
         updateEnabled()
@@ -80,9 +94,13 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         c.replayOnly = replayOnly.isSelected
         c.headed = headed.isSelected
         c.rerecord = rerecord.isSelected
+        c.platform = (platform.selectedItem as? String).orEmpty()
         c.extraArgs = extraArgs.text.trim()
         c.workingDirectory = workingDirectory.text.trim()
     }
 
     override fun createEditor(): JComponent = panel
 }
+
+/** How a platform reads in a choice: blank is every platform. */
+internal val PLATFORM_LABELS = mapOf("" to "All", "ios" to "iOS", "android" to "Android")

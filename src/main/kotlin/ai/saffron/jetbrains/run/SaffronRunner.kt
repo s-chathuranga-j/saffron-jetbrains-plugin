@@ -96,7 +96,10 @@ object SaffronRunner {
         c.extraArgs = ""
         c.scenario = null
         c.scenarioIndex = -1
-        c.workingDirectory = SaffronStatusService.getInstance(project).root.toString()
+        val service = SaffronStatusService.getInstance(project)
+        c.workingDirectory = service.root.toString()
+        // The project's Platform choice, where the project sets it up: every tool window run passes it.
+        c.platform = service.platformFor(service.root)
         configure(c)
         // An accept, reject, export or eject is never the selected configuration: the Run button would repeat it on
         // whatever is pending then, push a branch again, or write specs again.
