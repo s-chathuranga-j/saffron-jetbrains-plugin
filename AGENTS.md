@@ -20,6 +20,17 @@ Drop `--offline` on a first build, before Gradle has its dependencies
 cached. If Gradle reports a test that no longer exists, delete
 `build/instrumented` and `build/test-results` and run again.
 
+Publish only when the owner asks. The Marketplace token is in the macOS
+Keychain under `saffron-jetbrains-marketplace` (the sandboxed shell cannot
+read the Keychain: run it unsandboxed); never print it.
+
+```bash
+JETBRAINS_MARKETPLACE_TOKEN="$(security find-generic-password -s saffron-jetbrains-marketplace -w)" ./gradlew publishPlugin
+```
+
+It uploads the version in `gradle.properties`; the Marketplace reviews it
+before it goes live.
+
 ## Rules
 
 - The plugin mirrors the runner. For anything the runner decides (the test
