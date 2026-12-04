@@ -1,5 +1,6 @@
 package ai.saffron.jetbrains.ui
 
+import ai.saffron.jetbrains.run.PLATFORM_LABELS
 import ai.saffron.jetbrains.run.SaffronRunner
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -9,10 +10,12 @@ import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.SimpleTextAttributes
@@ -28,8 +31,8 @@ import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreePath
 
-/** What opening a row's screenshot comes to: the file to show, or why there is none. */
-internal class Screenshot(val file: VirtualFile? = null, val problem: String? = null)
+/** What opening a row's screenshot, video or crash report comes to: the file to show, or why there is none. */
+internal class Shown<T>(val file: T? = null, val problem: String? = null)
 
 /** What the tab says when it lists no scenario. An interrupted run never reads as everything passed. */
 internal fun lastRunEmptyText(status: ProjectStatus?, teardownFailed: Boolean = false, thisRun: ThisRun? = status?.lastRun?.let(::thisRun)): String {
@@ -54,9 +57,18 @@ internal class ThisRun(val counts: String, val earlierRows: Int)
 /** From saffron-ai's `lastRun.counts` and `combined`; null from a runner without them (the report says it then) or with no earlier rows. */
 internal fun thisRun(run: StatusLastRun): ThisRun? = run.combined?.takeIf { it.earlierRows > 0 && run.counts != null }?.let { ThisRun(run.counts!!, it.earlierRows) }
 
-/** A browser matrix lists a scenario once per browser: the label says which. */
-internal fun attentionLabel(a: StatusAttention, matrix: Boolean): String =
-    if (matrix && a.browser != null) "${a.scenario} · ${a.browser}" else a.scenario
+/** The device a row ran on, "ios" or "android": saffron-ai 1.6.3's `platform`, else `browser`, which holds it before then. Null for a browser or API row. */
+internal fun attentionPlatform(a: StatusAttention): String? = a.platform ?: a.browser?.takeIf { it == "ios" || it == "android" }
+
+/** A device row always says its platform; a browser matrix lists a scenario once per browser, and the label says which. */
+internal fun attentionLabel(a: StatusAttention, matrix: Boolean): String {
+    val platform = attentionPlatform(a)
+    return when {
+        platform != null -> "${a.scenario} · ${PLATFORM_LABELS[platform] ?: platform}"
+        matrix && a.browser != null -> "${a.scenario} · ${a.browser}"
+        else -> a.scenario
+    }
+}
 
 /** A red the app did not cause (`blocked`, saffron-ai 1.4.0) is not run, with the runner's reason, as its status counts it. */
 internal fun attentionNotRun(a: StatusAttention): Boolean = a.status == "red" && a.blocked != null
@@ -84,6 +96,15 @@ internal fun screenshotOf(evidence: List<StatusEvidence>): StatusEvidence? =
 internal fun hasReplay(evidence: List<StatusEvidence>): Boolean =
     evidence.any { it.kind == "trace" || it.kind == "requests" }
 
+/**
+ * The video a row opens: the first the run kept (a device's video.mp4, a page's video.webm).
+ * ponytail: the first only; a scenario with several tabs or sessions has the others in the HTML report.
+ */
+internal fun videoOf(evidence: List<StatusEvidence>): StatusEvidence? = evidence.firstOrNull { it.kind == "video" }
+
+/** An app's crash report (crash.txt, masked), kept on a red where the app crashed, from saffron-ai 1.6.3. */
+internal fun crashOf(evidence: List<StatusEvidence>): StatusEvidence? = evidence.firstOrNull { it.kind == "crash" }
+
 /** Why a row has no replay. A device run (browser "ios" or "android") writes one from saffron-ai 1.6.2. */
 internal fun noReplayNote(a: StatusAttention): String =
     if (a.browser == "ios" || a.browser == "android") "No execution trace for \"${a.scenario}\". On a device Open Replay needs saffron-ai 1.6.2 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
@@ -94,12 +115,9 @@ internal fun noReplayNote(a: StatusAttention): String =
  * Disk work that takes long enough on a WSL path or a network share, with a
  * full-page picture, to freeze the IDE, so it is never run on the UI thread.
  */
-internal fun screenshotToShow(base: String, shot: StatusEvidence, scenario: String): Screenshot {
-    val file = projectFile(java.nio.file.Path.of(base), shot.file)?.toFile()
-        ?: return Screenshot(problem = "Not opened: ${shot.file} is outside the project.")
-    if (!file.isFile) return Screenshot(problem = "The screenshot of \"$scenario\" is gone. Screenshots are kept for the latest run only.")
-    val bytes = currentEvidence(file, shot.sha256)
-        ?: return Screenshot(problem = "A later run replaced the screenshot of \"$scenario\". Refresh to see its results.")
+internal fun screenshotToShow(base: String, shot: StatusEvidence, scenario: String): Shown<VirtualFile> {
+    val file = evidenceFile(base, shot, "screenshot", scenario).let { (f, problem) -> f ?: return Shown(problem = problem) }
+    val bytes = currentEvidence(file, shot.sha256) ?: return Shown(problem = replaced("screenshot", scenario))
     // The checked bytes, not the path: a run writing the file between the
     // check and the editor's own read would otherwise still be shown. A
     // runner before digests has nothing to check against, so the path opens
@@ -108,24 +126,69 @@ internal fun screenshotToShow(base: String, shot: StatusEvidence, scenario: Stri
         try {
             checkedCopy(bytes, sha, file)
         } catch (e: java.io.IOException) {
-            return Screenshot(problem = "Could not prepare the screenshot of \"$scenario\" for viewing: ${e.message}")
+            return Shown(problem = "Could not prepare the screenshot of \"$scenario\" for viewing: ${e.message}")
         }
     } ?: file
-    val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(shown) ?: return Screenshot()
+    val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(shown) ?: return Shown()
     // The editor reads the IDE's copy of the file, which can still hold
     // an earlier picture at this path. Bring it up to date.
     VfsUtil.markDirtyAndRefresh(false, false, false, vf)
-    return Screenshot(file = vf)
+    return Shown(file = vf)
 }
 
+/**
+ * A row's video, for the system to play: the checked copy (buy-shoes-ios-video.mp4), streamed and hashed, never read
+ * into memory, as a device's video runs to tens of MB. A page's video has no digest from the runner and opens as it
+ * is. Only a .mp4 or .webm is handed on: the path comes from a report, which may be an imported CI run's. Reads the disk.
+ */
+internal fun videoToShow(base: String, video: StatusEvidence, scenario: String, root: java.io.File = evidenceCopies()): Shown<java.io.File> {
+    if (!video.file.endsWith(".mp4") && !video.file.endsWith(".webm")) return Shown(problem = "Not opened: ${video.file} is not a video.")
+    val file = evidenceFile(base, video, "video", scenario).let { (f, problem) -> f ?: return Shown(problem = problem) }
+    val sha = video.sha256 ?: return Shown(file)
+    return try {
+        checkedStreamCopy(file, sha, root)?.let { Shown(it) } ?: Shown(problem = replaced("video", scenario))
+    } catch (e: java.io.IOException) {
+        Shown(problem = "Could not prepare the video of \"$scenario\" for viewing: ${e.message}")
+    }
+}
+
+/**
+ * A row's crash report as a read-only file in the editor, holding the checked text itself: a run writing crash.txt
+ * meanwhile cannot change what is shown, and the report is never edited. Named as a copy is (buy-shoes-ios-crash.txt).
+ * Reads the disk.
+ */
+internal fun crashToShow(base: String, crash: StatusEvidence, scenario: String): Shown<VirtualFile> {
+    val file = evidenceFile(base, crash, "crash report", scenario).let { (f, problem) -> f ?: return Shown(problem = problem) }
+    val bytes = currentEvidence(file, crash.sha256) ?: return Shown(problem = replaced("crash report", scenario))
+    return Shown(LightVirtualFile(copyName(file), PlainTextFileType.INSTANCE, String(bytes, Charsets.UTF_8)).apply { isWritable = false })
+}
+
+/** [ev]'s file under [base], or why it cannot be opened, naming [what] ("screenshot") of [scenario]. Reads the disk. */
+private fun evidenceFile(base: String, ev: StatusEvidence, what: String, scenario: String): Pair<java.io.File?, String?> {
+    val file = projectFile(java.nio.file.Path.of(base), ev.file)?.toFile() ?: return null to "Not opened: ${ev.file} is outside the project."
+    if (!file.isFile) return null to "The $what of \"$scenario\" is gone. ${what.replaceFirstChar { it.uppercase() }}s are kept for the latest run only."
+    return file to null
+}
+
+private fun replaced(what: String, scenario: String) = "A later run replaced the $what of \"$scenario\". Refresh to see its results."
+
 /** A Last Run row's tooltip: after an import the report's text comes from CI, so it is escaped. [report]: lines from the run's report. */
-internal fun attentionTooltip(a: StatusAttention, screenshot: Boolean, report: List<String> = emptyList()): String? = tooltipHtml(
-    "${a.feature} › ${a.scenario}",
-    a.failedStep?.let { "Failed step: $it" },
-    a.error,
-    if (screenshot) "Double-click to open the screenshot." else "No screenshot for this one; double-click opens the scenario.",
-    *report.toTypedArray(),
-)
+internal fun attentionTooltip(a: StatusAttention, screenshot: Boolean, report: List<String> = emptyList()): String? {
+    // A device row's picture is the device's screen, not a page.
+    val device = attentionPlatform(a)?.let { PLATFORM_LABELS[it] ?: it }
+    return tooltipHtml(
+        "${a.feature} › ${a.scenario}",
+        a.failedStep?.let { "Failed step: $it" },
+        a.error,
+        when {
+            device != null && screenshot -> "Double-click to open the screen of the $device device at that moment."
+            device != null -> "No picture of the $device device's screen for this one; double-click opens the scenario."
+            screenshot -> "Double-click to open the screenshot."
+            else -> "No screenshot for this one; double-click opens the scenario."
+        },
+        *report.toTypedArray(),
+    )
+}
 
 /** The project's .saffron/reports/latest.json while it is the report of the run that started at [startedAt]; else null. Reads the disk. */
 internal fun runReport(base: java.nio.file.Path, startedAt: String): JsonObject? = runCatching {
@@ -299,7 +362,9 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
 
     init {
         toolbar = toolbar(
-            action("Open Screenshot", "The page at the moment the selected scenario went wrong", AllIcons.FileTypes.Image) { openScreenshot() },
+            action("Open Screenshot", "The page, or the device's screen, at the moment the selected scenario went wrong", AllIcons.FileTypes.Image) { openScreenshot() },
+            action("Open Video", "Play the selected scenario's video: the page, or the device's screen, as it ran (\"video\" in saffron.config.json)", AllIcons.Actions.Play_forward) { openVideo() },
+            action("Open Crash Report", "The app's crash report, when the selected scenario's app crashed (saffron-ai 1.6.3 or later)", AllIcons.Debugger.Db_exception_breakpoint) { openCrashReport() },
             action("Open Replay", "Step through the selected scenario's run, or every traced scenario when none is selected: the page (or the device's screen) at every action, the network alongside (saffron trace)", AllIcons.Actions.Execute) { openReplay() },
             action("Open Scenario", "Jump to the selected scenario in its feature file", AllIcons.Actions.EditSource) { openScenario() },
             action("Open Report", "The last run's HTML report in the browser: every scenario and step", AllIcons.Nodes.PpWeb) { openReport() },
@@ -456,6 +521,39 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
                 result.problem?.let { note.text = it }
                 result.file?.let { OpenFileDescriptor(project, it).navigate(true) }
             }, project.disposed)
+        }
+        return true
+    }
+
+    /** The row's video, checked off the UI thread, then handed to the system, which opens it with the file type's default app. */
+    private fun openVideo(): Boolean {
+        val a = selected() ?: return false
+        val video = videoOf(a.evidence)
+        if (video == null) {
+            note.text = "No video of \"${a.scenario}\". Set \"video\": \"retain-on-failure\" in saffron.config.json, then run again."
+            return false
+        }
+        val base = projectRoot.toString()
+        clearNote()
+        offUiThread(project, alive, { videoToShow(base, video, a.scenario) }) { shown ->
+            shown.problem?.let { note.text = it }
+            shown.file?.let { BrowserUtil.browse(it.toURI()) }
+        }
+        return true
+    }
+
+    private fun openCrashReport(): Boolean {
+        val a = selected() ?: return false
+        val crash = crashOf(a.evidence)
+        if (crash == null) {
+            note.text = "No crash report for \"${a.scenario}\": its app did not crash, or saffron-ai is older than 1.6.3, which keeps one."
+            return false
+        }
+        val base = projectRoot.toString()
+        clearNote()
+        offUiThread(project, alive, { crashToShow(base, crash, a.scenario) }) { shown ->
+            shown.problem?.let { note.text = it }
+            shown.file?.let { OpenFileDescriptor(project, it).navigate(true) }
         }
         return true
     }

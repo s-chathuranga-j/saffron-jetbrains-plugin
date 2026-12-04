@@ -228,20 +228,42 @@ private const val COPY_LIFETIME_MS = 24 * 60 * 60 * 1000L
  * name too (buy-shoes-failure.jpg), for the editor tab to say whose it is.
  * Copies untouched for a day are removed.
  */
-fun checkedCopy(bytes: ByteArray, sha256: String, original: java.io.File, root: java.io.File = evidenceCopies()): java.io.File {
+fun checkedCopy(bytes: ByteArray, sha256: String, original: java.io.File, root: java.io.File = evidenceCopies()): java.io.File =
+    copySlot(sha256, original, root).also { it.writeBytes(bytes) }
+
+/**
+ * [checkedCopy] for a file too big to hold in memory (a device's video, tens of MB): streamed into its copy while
+ * hashed. The copy, or null (and no copy) when its bytes are not the ones that run wrote.
+ */
+fun checkedStreamCopy(original: java.io.File, sha256: String, root: java.io.File = evidenceCopies()): java.io.File? {
+    val copy = copySlot(sha256, original, root)
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    java.security.DigestInputStream(original.inputStream(), digest).use { input -> copy.outputStream().use { input.copyTo(it) } }
+    if (digest.digest().joinToString("") { "%02x".format(it) } == sha256) return copy
+    copy.delete()
+    return null
+}
+
+/** Where [checkedCopy] puts the copy of [original]: one folder per digest, copies untouched for a day removed. */
+private fun copySlot(sha256: String, original: java.io.File, root: java.io.File): java.io.File {
     val dir = java.io.File(root, sha256.take(16))
     // Throws with the reason, where File.mkdirs() would only say false.
     java.nio.file.Files.createDirectories(dir.toPath())
     // Touched first, so another open pruning at the same moment keeps it.
     val now = System.currentTimeMillis()
     dir.setLastModified(now)
-    // A device run's pictures sit one folder deeper (<scenario>/ios/failure.jpg): named by the scenario and the platform.
+    root.listFiles()?.filter { it != dir && it.lastModified() < now - COPY_LIFETIME_MS }?.forEach { it.deleteRecursively() }
+    return java.io.File(dir, copyName(original))
+}
+
+/**
+ * The name a copy of [original] takes: its scenario folder's and its own (buy-shoes-failure.jpg), with the platform
+ * for a device run's file, which sits one folder deeper (<scenario>/ios/video.mp4 is buy-shoes-ios-video.mp4).
+ */
+internal fun copyName(original: java.io.File): String {
     val parent = original.parentFile
     val owner = if (parent?.name == "ios" || parent?.name == "android") listOfNotNull(parent.parentFile?.name, parent.name) else listOfNotNull(parent?.name)
-    val copy = java.io.File(dir, (owner + original.name).joinToString("-"))
-    copy.writeBytes(bytes)
-    root.listFiles()?.filter { it != dir && it.lastModified() < now - COPY_LIFETIME_MS }?.forEach { it.deleteRecursively() }
-    return copy
+    return (owner + original.name).joinToString("-")
 }
 
 /** A scenario of the last run that was not green, with the screenshots taken. */
@@ -257,6 +279,8 @@ class StatusAttention(
     val browser: String? = null,
     /** Set on a red the app did not cause, from saffron-ai 1.4.0: why it did not run. */
     val blocked: String? = null,
+    /** An app scenario's platform, "ios" or "android", from saffron-ai 1.6.3; [browser] holds it too, before that alone. */
+    val platform: String? = null,
 )
 
 class StatusLastRun(

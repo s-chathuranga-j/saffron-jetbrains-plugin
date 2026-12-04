@@ -826,6 +826,73 @@ class SaffronPluginTest : BasePlatformTestCase() {
         for (browser in listOf("chromium", null)) assertTrue(note(browser).contains("\"trace\": \"retain-on-failure\""))
     }
 
+    fun `test a device row says its platform and its device's screen, from saffron-ai 1_6_3's platform or an older runner's browser`() {
+        fun attention(json: String) = Gson().fromJson(json, StatusAttention::class.java)
+        val ios = attention("""{"feature":"features/shop.saffron","scenario":"Buy","platform":"ios","browser":"ios"}""")
+        // Without a browser matrix, and once only with one.
+        assertEquals("Buy · iOS", ai.saffron.jetbrains.ui.attentionLabel(ios, matrix = false))
+        assertEquals("Buy · iOS", ai.saffron.jetbrains.ui.attentionLabel(ios, matrix = true))
+        // saffron-ai 1.6.0 to 1.6.2 named the platform in browser alone.
+        assertEquals("Buy · Android", ai.saffron.jetbrains.ui.attentionLabel(attention("""{"scenario":"Buy","browser":"android"}"""), matrix = false))
+        // A browser row is as before; its replay selector and noReplayNote still read browser.
+        assertEquals("Buy", ai.saffron.jetbrains.ui.attentionLabel(attention("""{"scenario":"Buy","browser":"chromium"}"""), matrix = false))
+        assertEquals("features/shop.saffron:Buy@ios", ai.saffron.jetbrains.ui.attentionTraceSelector(ios))
+        assertTrue(attentionTooltip(ios, true)!!.contains("Double-click to open the screen of the iOS device at that moment."))
+        // The tooltip is HTML: the apostrophe comes escaped.
+        assertTrue(attentionTooltip(ios, false)!!.contains("No picture of the iOS device&#39;s screen for this one; double-click opens the scenario."))
+        assertTrue(attentionTooltip(attention("""{"scenario":"Buy"}"""), true)!!.contains("Double-click to open the screenshot."))
+    }
+
+    fun `test a row's video opens as a streamed copy only while it is the video that run kept`() {
+        val base = Files.createTempDirectory("saffron-video").toFile()
+        val root = Files.createTempDirectory("saffron-copies").toFile()
+        val rel = ".saffron/artifacts/shop-saffron/buy-shoes/ios/video.mp4"
+        val file = File(base, rel).apply { parentFile.mkdirs(); writeText("frames of run 1") }
+        fun video(sha: String?, path: String = rel) = ai.saffron.jetbrains.ui.StatusEvidence(kind = "video", file = path, sha256 = sha)
+        fun show(v: ai.saffron.jetbrains.ui.StatusEvidence) = ai.saffron.jetbrains.ui.videoToShow(base.path, v, "Buy shoes", root)
+        try {
+            assertEquals(rel, ai.saffron.jetbrains.ui.videoOf(listOf(ai.saffron.jetbrains.ui.StatusEvidence(kind = "failure"), video(null)))?.file)
+            val shown = show(video(sha256("frames of run 1")))
+            // The checked copy, named by its scenario and platform, never the original a later run may overwrite.
+            assertEquals("buy-shoes-ios-video.mp4", shown.file?.name)
+            assertEquals("frames of run 1", shown.file?.readText())
+            file.writeText("frames of run 2")
+            assertEquals("A later run replaced the video of \"Buy shoes\". Refresh to see its results.", show(video(sha256("frames of run 1"))).problem)
+            // A page's video has no digest: it opens as it is.
+            assertEquals(file, show(video(null)).file)
+            // Only a video goes to the system's player, and only from inside the project.
+            assertEquals("Not opened: .saffron/run.sh is not a video.", show(video(null, ".saffron/run.sh")).problem)
+            assertEquals("Not opened: ../video.mp4 is outside the project.", show(video(null, "../video.mp4")).problem)
+            file.delete()
+            assertEquals("The video of \"Buy shoes\" is gone. Videos are kept for the latest run only.", show(video(null)).problem)
+        } finally {
+            base.deleteRecursively()
+            root.deleteRecursively()
+        }
+    }
+
+    fun `test a row's crash report opens read-only, holding the text that run kept`() {
+        val base = Files.createTempDirectory("saffron-crash").toFile()
+        val rel = ".saffron/artifacts/shop-saffron/buy-shoes/android/crash.txt"
+        val file = File(base, rel).apply { parentFile.mkdirs(); writeText("FATAL EXCEPTION: main") }
+        val crash = ai.saffron.jetbrains.ui.StatusEvidence(kind = "crash", file = rel, sha256 = sha256("FATAL EXCEPTION: main"))
+        try {
+            assertEquals(crash, ai.saffron.jetbrains.ui.crashOf(listOf(ai.saffron.jetbrains.ui.StatusEvidence(kind = "video"), crash)))
+            val shown = ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes").file!!
+            assertEquals("buy-shoes-android-crash.txt", shown.name)
+            assertFalse(shown.isWritable)
+            assertEquals("FATAL EXCEPTION: main", String(shown.contentsToByteArray()))
+            // Opened twice, the same: nothing on disk to rewrite.
+            assertEquals("FATAL EXCEPTION: main", String(ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes").file!!.contentsToByteArray()))
+            file.writeText("a later crash")
+            assertEquals("A later run replaced the crash report of \"Buy shoes\". Refresh to see its results.", ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes").problem)
+            file.delete()
+            assertEquals("The crash report of \"Buy shoes\" is gone. Crash reports are kept for the latest run only.", ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes").problem)
+        } finally {
+            base.deleteRecursively()
+        }
+    }
+
     fun `test an iOS and an Android proposal of one scenario are told apart`() {
         fun title(file: String) = ai.saffron.jetbrains.ui.proposalTitle(StatusProposal(file = file, feature = "features/shop.saffron", scenario = "Buy"))
         assertEquals("shop.saffron › Buy · ios", title(".saffron/proposals/shop-saffron/buy.ios.json"))

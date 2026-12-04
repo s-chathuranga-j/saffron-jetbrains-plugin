@@ -18,9 +18,13 @@ import java.nio.file.Path
  */
 object SaffronScenarioRun {
 
-    /** "run" (the agent may record and heal), "replay" (`--no-agent`) or "headed". */
-    fun name(scenario: String, mode: String, file: String? = null): String {
-        val run = "Run '$scenario'" + (file?.let { " in $it" } ?: "")
+    /**
+     * "run" (the agent may record and heal), "replay" (`--no-agent`) or "headed". A run on one [platform] says so, so a
+     * lens's run on iOS and its run on Android keep configurations of their own, and each Run tab reruns its own.
+     */
+    fun name(scenario: String, mode: String, file: String? = null, platform: String = ""): String {
+        val on = platform.takeIf { it.isNotBlank() }?.let { " on ${PLATFORM_LABELS[it] ?: it}" }.orEmpty()
+        val run = "Run '$scenario'$on" + (file?.let { " in $it" } ?: "")
         return when (mode) {
             "replay" -> "$run (replay only)"
             "headed" -> "$run (headed)"
@@ -47,10 +51,10 @@ object SaffronScenarioRun {
         val inProject = project.basePath?.let { FileUtil.getRelativePath(FileUtil.toSystemIndependentName(it), "$dir/$file", '/') } ?: "$dir/$file"
         // The first name whose configuration (the one prepare would reuse, past a saved
         // one: "Saffron: <name>") is free or already this scenario's.
-        val label = listOf(null, file, inProject, "$dir/$file").map { name(scenario, mode, it) }.firstOrNull {
+        val label = listOf(null, file, inProject, "$dir/$file").map { name(scenario, mode, it, platform) }.firstOrNull {
             val taken = SaffronRunner.slot(project, it).second?.configuration as? SaffronRunConfiguration
             taken == null || (taken.paths == paths && taken.workingDirectory == dir)
-        } ?: name(scenario, mode, "$dir/$file")
+        } ?: name(scenario, mode, "$dir/$file", platform)
         return SaffronRunner.prepare(project, label) {
             it.workingDirectory = dir
             it.paths = paths
@@ -82,6 +86,26 @@ object SaffronScenarioRun {
 
     /** The line of a `file:LINE` target; null for a file, or a scenario by name (one ending `10:30` included). */
     private fun lineOf(target: String): Int? = fileOf(target).takeIf { it != target }?.let { target.removePrefix("$it:").toIntOrNull() }
+
+    /**
+     * What a Run lens offers from the platforms it names (saffron-ai 1.6.3: an @mobile scenario's platforms this project
+     * sets up) under the project's Platform [choice]. With All picked: for two, the choices to ask between ("ios",
+     * "android", and blank for both, which passes no `--platform` and the runner runs each); for one, that one alone.
+     * Null to run as before: an older runner names none, nor does a browser or API scenario, and a choice of iOS or
+     * Android is the project's own (platformOnDisk).
+     */
+    fun lensPlatforms(choice: String, platforms: List<String>?): List<String>? {
+        if (choice.isNotBlank()) return null
+        val named = platforms.orEmpty().filter { it in SaffronProjectScan.PLATFORMS }.distinct()
+        return when (named.size) {
+            0 -> null
+            1 -> named
+            else -> named + ""
+        }
+    }
+
+    /** A [lensPlatforms] choice as the lens's popup offers it. */
+    fun lensPlatformLabel(platform: String): String = if (platform.isBlank()) "Run on both" else "Run on ${PLATFORM_LABELS[platform] ?: platform}"
 
     /**
      * The `--platform` a lens's scenario runs with: the project's [choice] where [root]'s saffron.config.json sets it

@@ -8,9 +8,12 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAware
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.io.FileUtil
 import com.redhat.devtools.lsp4ij.commands.CommandExecutor
 import com.redhat.devtools.lsp4ij.commands.LSPCommand
@@ -26,6 +29,8 @@ class RunScenarioArgument(
     val scenario: String = "",
     /** "run", "replay" or "headed". */
     val mode: String = "run",
+    /** An @mobile scenario's platforms this project sets up, "ios" and "android" (saffron-ai 1.6.3); null from an older runner, or for a browser or API scenario. */
+    val platforms: List<String>? = null,
 )
 
 /**
@@ -49,6 +54,20 @@ class SaffronRunScenarioAction : LSPCommandAction(), DumbAware {
                 .notify(project)
             return
         }
+        val choice = ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(project).platform
+        val offered = SaffronScenarioRun.lensPlatforms(choice, argument.platforms)
+        if (offered == null || offered.size == 1) return start(project, argument, choice, offered?.single())
+        // A scenario on both platforms with All picked: which one this run takes, or both.
+        val labels = offered.map(SaffronScenarioRun::lensPlatformLabel)
+        val popup = JBPopupFactory.getInstance().createPopupChooserBuilder(labels)
+            .setTitle(SaffronScenarioRun.name(argument.scenario, argument.mode))
+            .setItemChosenCallback { start(project, argument, choice, offered[labels.indexOf(it)]) }
+            .createPopup()
+        e.getData(CommonDataKeys.EDITOR)?.let(popup::showInBestPositionFor) ?: popup.showCenteredInCurrentWindow(project)
+    }
+
+    /** Saves the files, then runs the lens's scenario on [picked], or as the project's Platform [choice] has it when null. */
+    private fun start(project: Project, argument: RunScenarioArgument, choice: String, picked: String?) {
         // The runner reads the file from disk, and so does finding a by-line scenario's place below.
         FileDocumentManager.getInstance().saveAllDocuments()
         // The folder and the runner's version are read from disk, which on a WSL path or a
@@ -59,7 +78,7 @@ class SaffronRunScenarioAction : LSPCommandAction(), DumbAware {
             val runs = SaffronScenarioRun.runnerRunsScenarios(argument.root)
             val index = SaffronScenarioRun.indexOnDisk(argument.root, argument.target, argument.scenario)
             // The project's Platform choice, left off for a scenario tagged for the other platform only.
-            val platform = SaffronScenarioRun.platformOnDisk(ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(project).platform, argument.root, argument.target, argument.scenario)
+            val platform = picked ?: SaffronScenarioRun.platformOnDisk(choice, argument.root, argument.target, argument.scenario)
             ApplicationManager.getApplication().invokeLater({
                 if (!runs) {
                     NotificationGroupManager.getInstance().getNotificationGroup("Saffron")

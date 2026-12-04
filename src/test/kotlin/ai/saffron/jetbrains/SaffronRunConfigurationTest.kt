@@ -570,6 +570,41 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
         val argument = make.newInstance(lens, javaClass.classLoader).getArgumentAt(0, RunScenarioArgument::class.java)
         assertEquals(listOf("/p", "features/login.saffron:Successful login", "Successful login", "replay"), listOf(argument?.root, argument?.target, argument?.scenario, argument?.mode))
+        // An older runner, or a browser scenario, names no platforms.
+        assertNull(argument?.platforms)
+        // saffron-ai 1.6.3 names an @mobile scenario's platforms this project sets up.
+        val device = org.eclipse.lsp4j.Command(
+            "▶ Run scenario",
+            "saffron.runScenario",
+            listOf(com.google.gson.JsonParser.parseString("""{"root":"/p","target":"features/shop.saffron:Buy","scenario":"Buy","mode":"run","platforms":["ios","android"]}""")),
+        )
+        assertEquals(listOf("ios", "android"), make.newInstance(device, javaClass.classLoader).getArgumentAt(0, RunScenarioArgument::class.java)?.platforms)
+    }
+
+    fun `test a Run lens on a scenario of both platforms asks which with All picked, and runs each in a configuration of its own`() {
+        // All picked: two platforms are asked between, both passing no --platform; one runs on it alone.
+        assertEquals(listOf("ios", "android", ""), SaffronScenarioRun.lensPlatforms("", listOf("ios", "android")))
+        assertEquals(listOf("Run on iOS", "Run on Android", "Run on both"), listOf("ios", "android", "").map(SaffronScenarioRun::lensPlatformLabel))
+        assertEquals(listOf("android"), SaffronScenarioRun.lensPlatforms("", listOf("android")))
+        // As before: an older runner or a browser scenario (no platforms), and a project choice of iOS or Android (platformOnDisk).
+        assertNull(SaffronScenarioRun.lensPlatforms("", null))
+        assertNull(SaffronScenarioRun.lensPlatforms("", emptyList()))
+        assertNull(SaffronScenarioRun.lensPlatforms("ios", listOf("ios", "android")))
+        // A platform this plugin does not know is never passed on.
+        assertNull(SaffronScenarioRun.lensPlatforms("", listOf("tvos")))
+        withPlatformProject("""{"mobile":{"ios":{"bundleId":"a","device":"P"},"android":{"apk":"a.apk"}}}""") { base ->
+            val root = FileUtil.toSystemIndependentName(base.toString())
+            fun lens(platform: String) = SaffronScenarioRun.configuration(project, root, "features/p.saffron:Both", "Both", "run", platform = platform)
+            val ios = lens("ios")
+            val android = lens("android")
+            val both = lens("")
+            // Each Run tab reruns what it ran: a run on Android does not rewrite the iOS one.
+            assertEquals(listOf("Run 'Both' on iOS", "Run 'Both' on Android", "Run 'Both'"), listOf(ios, android, both).map { it.name })
+            assertEquals(listOf("run", "--platform", "ios", "--", "features/p.saffron:Both"), SaffronCommand.arguments(ios.configuration as SaffronRunConfiguration))
+            assertEquals(listOf("run", "--platform", "android", "--", "features/p.saffron:Both"), SaffronCommand.arguments(android.configuration as SaffronRunConfiguration))
+            assertEquals(listOf("run", "--", "features/p.saffron:Both"), SaffronCommand.arguments(both.configuration as SaffronRunConfiguration))
+            assertSame(ios, lens("ios"))
+        }
     }
 
     private fun newConfiguration(name: String = "t"): SaffronRunConfiguration {
