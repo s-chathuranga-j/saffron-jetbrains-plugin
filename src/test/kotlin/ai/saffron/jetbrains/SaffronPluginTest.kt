@@ -820,10 +820,9 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertFalse(ai.saffron.jetbrains.ui.hasReplay(emptyList()))
     }
 
-    fun `test a device row's Open Replay says device runs keep screenshots, not to turn traces on`() {
+    fun `test a device row's Open Replay says to turn traces on, from saffron-ai 1_6_2`() {
         fun note(browser: String?) = ai.saffron.jetbrains.ui.noReplayNote(StatusAttention(scenario = "Buy", browser = browser))
-        assertEquals("No execution trace for \"Buy\". Device runs keep screenshots, not a replay.", note("ios"))
-        assertEquals("No execution trace for \"Buy\". Device runs keep screenshots, not a replay.", note("android"))
+        for (browser in listOf("ios", "android")) assertTrue(note(browser).contains("saffron-ai 1.6.2 or later, with \"trace\": \"retain-on-failure\""))
         for (browser in listOf("chromium", null)) assertTrue(note(browser).contains("\"trace\": \"retain-on-failure\""))
     }
 
@@ -842,6 +841,10 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertEquals(refusal, ai.saffron.jetbrains.ui.olderRunnerPrunes("", device))
         assertNull(ai.saffron.jetbrains.ui.olderRunnerPrunes("1.6.0", device))
         assertNull(ai.saffron.jetbrains.ui.olderRunnerPrunes("1.5.1", listOf(orphan(".saffron/cache/a-saffron/old.json"))))
+        // A device's StepSet (step-sets/<set>.ios.json) is kept from 1.6.2 only.
+        val set = listOf(orphan(".saffron/step-sets/log-in.ios.json"))
+        assertEquals("update saffron-ai to 1.6.2 before pruning: it keeps a device's StepSet steps", ai.saffron.jetbrains.ui.olderRunnerPrunes("1.6.1", set))
+        assertNull(ai.saffron.jetbrains.ui.olderRunnerPrunes("1.6.2", set))
         if (SystemInfo.isWindows) return
         val base = Path.of(project.basePath!!)
         val log = base.resolve("prune.log")
@@ -885,14 +888,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test a device proposal's StepSet is not accepted on its own, in the runner's words`() {
-        fun refusal(file: String) = ai.saffron.jetbrains.ui.deviceStepSetRefusal(StatusProposal(file = file, stepSets = listOf("Log in")))
-        assertEquals(
-            "buy.ios.json is a recording made on ios: a mobile proposal's StepSet cannot be accepted on its own yet; accept the whole proposal.",
-            refusal(".saffron/proposals/shop-saffron/buy.ios.json"),
-        )
-        assertNotNull(refusal(".saffron/proposals/shop-saffron/buy.android.json"))
-        assertNull(refusal(".saffron/proposals/shop-saffron/buy.json"))
+    fun `test a device proposal's StepSet is sent to the runner, which files it for its platform (saffron-ai 1_6_2)`() {
         if (SystemInfo.isWindows) return
         val base = Path.of(project.basePath!!)
         val log = base.resolve("accept.log")
@@ -905,8 +901,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
             PlatformTestUtil.waitWithEventsDispatching("the proposal never listed", { list.itemsCount == 1 }, 60)
             list.setItemSelected(list.getItemAt(0), true)
             press(tab, "Accept a StepSet's Steps")
-            assertEquals(refusal(".saffron/proposals/shop-saffron/buy.ios.json"), UIUtil.findComponentOfType(tab, JBLabel::class.java)!!.text)
-            assertFalse(Files.exists(log))
+            PlatformTestUtil.waitWithEventsDispatching("the StepSet was never sent", { Files.exists(log) }, 60)
         } finally {
             Files.deleteIfExists(base.resolve("node_modules/.bin/saffron"))
             Files.deleteIfExists(log)

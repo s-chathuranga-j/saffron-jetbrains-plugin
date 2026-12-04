@@ -168,14 +168,6 @@ abstract class StatusTab(protected val project: Project, parent: Disposable) : S
 }
 
 /** A proposal's row title; an iOS and an Android proposal of one scenario (saffron-ai 1.6.0) are told apart by their platform. */
-/**
- * Why Accept a StepSet's Steps refuses [p], in saffron-ai 1.6.0's words (src/cache/proposals.ts acceptStepSet): a
- * proposal recorded on a device would seed browser and API steps with taps. Null when it may be filed.
- */
-internal fun deviceStepSetRefusal(p: StatusProposal): String? = devicePlatform(p.file)?.let {
-    "${p.file.replace('\\', '/').substringAfterLast('/')} is a recording made on $it: a mobile proposal's StepSet cannot be accepted on its own yet; accept the whole proposal."
-}
-
 /** Why Accept Selected refuses [selected]: a stale proposal can only be rejected, as the runner's review page has it. */
 internal fun staleRefusal(selected: List<StatusProposal>): String? = selected.filter { it.stale != null }.takeIf { it.isNotEmpty() }?.let { stale ->
     "Not accepted: ${stale.joinToString(", ") { proposalTitle(it) }} ${if (stale.size == 1) "is" else "are"} STALE and can only be rejected. Untick ${if (stale.size == 1) "it" else "them"}, or run the scenario again for a fresh proposal."
@@ -433,10 +425,6 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
             return
         }
         val p = selected[0]
-        deviceStepSetRefusal(p)?.let {
-            note.text = it
-            return
-        }
         val sets = p.stepSets.orEmpty()
         if (sets.isEmpty()) {
             note.text = "That proposal recorded no StepSet's steps (or this saffron-ai does not list them: update saffron-ai)."

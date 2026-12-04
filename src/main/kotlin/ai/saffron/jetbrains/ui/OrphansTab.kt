@@ -33,12 +33,17 @@ private class OrphanRow(
 
 /**
  * Why Remove All refuses: a runner before 1.6.0 lists the @mobile recordings and proposals 1.6.0 writes
- * (<scenario>.ios.json, .android.json) as orphans, and its prune deletes them. Null when pruning is safe.
+ * (<scenario>.ios.json, .android.json) as orphans, and its prune deletes them; one before 1.6.2 does the same to a
+ * device's StepSet (step-sets/<set>.ios.json, filed from 1.6.2). Null when pruning is safe.
  */
-internal fun olderRunnerPrunes(version: String, orphans: List<StatusOrphan>): String? =
-    if (!runnerAtLeast(version, 1, 6, 0) && orphans.any { devicePlatform(it.file) != null })
-        "update saffron-ai to 1.6.0 before pruning: it keeps these @mobile recordings"
-    else null
+internal fun olderRunnerPrunes(version: String, orphans: List<StatusOrphan>): String? {
+    val device = orphans.filter { devicePlatform(it.file) != null }
+    return when {
+        !runnerAtLeast(version, 1, 6, 0) && device.isNotEmpty() -> "update saffron-ai to 1.6.0 before pruning: it keeps these @mobile recordings"
+        !runnerAtLeast(version, 1, 6, 2) && device.any { it.file.replace('\\', '/').contains("/step-sets/") } -> "update saffron-ai to 1.6.2 before pruning: it keeps a device's StepSet steps"
+        else -> null
+    }
+}
 
 /**
  * Recordings no scenario owns any more.

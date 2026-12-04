@@ -84,9 +84,9 @@ internal fun screenshotOf(evidence: List<StatusEvidence>): StatusEvidence? =
 internal fun hasReplay(evidence: List<StatusEvidence>): Boolean =
     evidence.any { it.kind == "trace" || it.kind == "requests" }
 
-/** Why a row has no replay. A device run (saffron-ai 1.6.0, browser "ios" or "android") writes no trace, whatever the config says. */
+/** Why a row has no replay. A device run (browser "ios" or "android") writes one from saffron-ai 1.6.2. */
 internal fun noReplayNote(a: StatusAttention): String =
-    if (a.browser == "ios" || a.browser == "android") "No execution trace for \"${a.scenario}\". Device runs keep screenshots, not a replay."
+    if (a.browser == "ios" || a.browser == "android") "No execution trace for \"${a.scenario}\". On a device Open Replay needs saffron-ai 1.6.2 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
     else "No execution trace for \"${a.scenario}\". Open Replay needs saffron-ai 0.9.0 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
 
 /**
@@ -300,7 +300,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     init {
         toolbar = toolbar(
             action("Open Screenshot", "The page at the moment the selected scenario went wrong", AllIcons.FileTypes.Image) { openScreenshot() },
-            action("Open Replay", "Step through the selected scenario's run, or every traced scenario when none is selected: the page at every action, the network alongside (saffron trace)", AllIcons.Actions.Execute) { openReplay() },
+            action("Open Replay", "Step through the selected scenario's run, or every traced scenario when none is selected: the page (or the device's screen) at every action, the network alongside (saffron trace)", AllIcons.Actions.Execute) { openReplay() },
             action("Open Scenario", "Jump to the selected scenario in its feature file", AllIcons.Actions.EditSource) { openScenario() },
             action("Open Report", "The last run's HTML report in the browser: every scenario and step", AllIcons.Nodes.PpWeb) { openReport() },
             action("Refresh", "Reload the status", AllIcons.Actions.Refresh) { refreshStatus() },
