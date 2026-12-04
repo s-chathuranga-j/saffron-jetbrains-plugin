@@ -17,7 +17,9 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.io.FileUtil
 import com.redhat.devtools.lsp4ij.commands.CommandExecutor
 import com.redhat.devtools.lsp4ij.commands.LSPCommand
+import com.intellij.ui.awt.RelativePoint
 import com.redhat.devtools.lsp4ij.commands.LSPCommandAction
+import java.awt.event.MouseEvent
 import java.io.File
 
 /** The argument `saffron lsp` puts on its Run lenses. */
@@ -63,7 +65,12 @@ class SaffronRunScenarioAction : LSPCommandAction(), DumbAware {
             .setTitle(SaffronScenarioRun.name(argument.scenario, argument.mode))
             .setItemChosenCallback { start(project, argument, choice, offered[labels.indexOf(it)]) }
             .createPopup()
-        e.getData(CommonDataKeys.EDITOR)?.let(popup::showInBestPositionFor) ?: popup.showCenteredInCurrentWindow(project)
+        // At the lens clicked; from the keyboard, where the editor puts a popup.
+        val click = e.inputEvent as? MouseEvent
+        when {
+            click != null -> popup.show(RelativePoint(click))
+            else -> e.getData(CommonDataKeys.EDITOR)?.let(popup::showInBestPositionFor) ?: popup.showCenteredInCurrentWindow(project)
+        }
     }
 
     /** Saves the files, then runs the lens's scenario on [picked], or as the project's Platform [choice] has it when null. */
@@ -90,7 +97,8 @@ class SaffronRunScenarioAction : LSPCommandAction(), DumbAware {
                         .notify(project)
                     return@invokeLater
                 }
-                val settings = SaffronScenarioRun.configuration(project, argument.root, argument.target, argument.scenario, argument.mode, index, platform)
+                val named = SaffronScenarioRun.lensNamedPlatform(argument.platforms, platform)
+                val settings = SaffronScenarioRun.configuration(project, argument.root, argument.target, argument.scenario, argument.mode, index, platform, named)
                 ProgramRunnerUtil.executeConfiguration(settings, DefaultRunExecutor.getRunExecutorInstance())
             }, project.disposed)
         }

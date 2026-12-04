@@ -41,9 +41,10 @@ object SaffronScenarioRun {
      * left alone, and no field of the Saffron template carries in. A scenario
      * of the same name in another file, or in another nested project, gets a
      * name of its own: rewriting that one's configuration would change what
-     * its Run tab reruns.
+     * its Run tab reruns, and so does a run on another [platform]. The name
+     * says [named], the platform a device scenario runs on (lensNamedPlatform).
      */
-    fun configuration(project: Project, root: String, target: String, scenario: String, mode: String, index: Int = 0, platform: String = ""): RunnerAndConfigurationSettings {
+    fun configuration(project: Project, root: String, target: String, scenario: String, mode: String, index: Int = 0, platform: String = "", named: String = platform): RunnerAndConfigurationSettings {
         val dir = FileUtil.toSystemIndependentName(root)
         val paths = SaffronCommand.joinPaths(listOf(target))
         val file = fileOf(target)
@@ -51,10 +52,10 @@ object SaffronScenarioRun {
         val inProject = project.basePath?.let { FileUtil.getRelativePath(FileUtil.toSystemIndependentName(it), "$dir/$file", '/') } ?: "$dir/$file"
         // The first name whose configuration (the one prepare would reuse, past a saved
         // one: "Saffron: <name>") is free or already this scenario's.
-        val label = listOf(null, file, inProject, "$dir/$file").map { name(scenario, mode, it, platform) }.firstOrNull {
+        val label = listOf(null, file, inProject, "$dir/$file").map { name(scenario, mode, it, named) }.firstOrNull {
             val taken = SaffronRunner.slot(project, it).second?.configuration as? SaffronRunConfiguration
-            taken == null || (taken.paths == paths && taken.workingDirectory == dir)
-        } ?: name(scenario, mode, "$dir/$file", platform)
+            taken == null || (taken.paths == paths && taken.workingDirectory == dir && taken.platform == platform)
+        } ?: name(scenario, mode, "$dir/$file", named)
         return SaffronRunner.prepare(project, label) {
             it.workingDirectory = dir
             it.paths = paths
@@ -103,6 +104,13 @@ object SaffronScenarioRun {
             else -> named + ""
         }
     }
+
+    /**
+     * The platform a lens's run is named for: the [platform] it runs on for an @mobile scenario, which the lens names
+     * [platforms] for (saffron-ai 1.6.3). Blank for a browser or API scenario, which `--platform` does not move to a
+     * device, and for an older runner's lens, which names none.
+     */
+    fun lensNamedPlatform(platforms: List<String>?, platform: String): String = if (platforms.isNullOrEmpty()) "" else platform
 
     /** A [lensPlatforms] choice as the lens's popup offers it. */
     fun lensPlatformLabel(platform: String): String = if (platform.isBlank()) "Run on both" else "Run on ${PLATFORM_LABELS[platform] ?: platform}"

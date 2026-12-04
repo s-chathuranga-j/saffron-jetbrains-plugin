@@ -852,12 +852,28 @@ class SaffronPluginTest : BasePlatformTestCase() {
         fun show(v: ai.saffron.jetbrains.ui.StatusEvidence) = ai.saffron.jetbrains.ui.videoToShow(base.path, v, "Buy shoes", root)
         try {
             assertEquals(rel, ai.saffron.jetbrains.ui.videoOf(listOf(ai.saffron.jetbrains.ui.StatusEvidence(kind = "failure"), video(null)))?.file)
+            // A device writes one video per hold of the device, in order, and failed in the last; a page's first is its main page.
+            val holds = listOf(video(null), video(null, rel.replace("video.mp4", "video-2.mp4")))
+            assertEquals(rel.replace("video.mp4", "video-2.mp4"), ai.saffron.jetbrains.ui.videoOf(holds, device = true)?.file)
+            assertEquals(rel, ai.saffron.jetbrains.ui.videoOf(holds)?.file)
             val shown = show(video(sha256("frames of run 1")))
             // The checked copy, named by its scenario and platform, never the original a later run may overwrite.
             assertEquals("buy-shoes-ios-video.mp4", shown.file?.name)
             assertEquals("frames of run 1", shown.file?.readText())
+            // Opened again, the copy a player may still have open is reused, never rewritten.
+            val copy = shown.file!!
+            copy.setLastModified(System.currentTimeMillis() - 60 * 60 * 1000L)
+            val stamp = copy.lastModified()
+            assertEquals(copy, show(video(sha256("frames of run 1"))).file)
+            assertEquals(stamp, copy.lastModified())
             file.writeText("frames of run 2")
             assertEquals("A later run replaced the video of \"Buy shoes\". Refresh to see its results.", show(video(sha256("frames of run 1"))).problem)
+            // The failed check keeps the good copy made before it.
+            assertEquals("frames of run 1", copy.readText())
+            // With no copy yet, a failed check leaves nothing behind: the bytes went to a temporary file, never the copy's name.
+            copy.delete()
+            assertEquals("A later run replaced the video of \"Buy shoes\". Refresh to see its results.", show(video(sha256("frames of run 1"))).problem)
+            assertEquals(emptyList<String>(), copy.parentFile.list()!!.toList())
             // A page's video has no digest: it opens as it is.
             assertEquals(file, show(video(null)).file)
             // Only a video goes to the system's player, and only from inside the project.
@@ -868,6 +884,33 @@ class SaffronPluginTest : BasePlatformTestCase() {
         } finally {
             base.deleteRecursively()
             root.deleteRecursively()
+        }
+    }
+
+    fun `test a digest that is not a SHA-256 opens nothing and makes no folder outside the copies`() {
+        val base = Files.createTempDirectory("saffron-digest").toFile()
+        // Five folders deep, so a digest of "../../../../../x" would make its folder in base, where it can be seen.
+        val root = File(base, "a/b/c/d/e").apply { mkdirs() }
+        val dir = ".saffron/artifacts/shop-saffron/buy-shoes/ios"
+        val video = File(base, "$dir/video.mp4").apply { parentFile.mkdirs(); writeText("frames") }
+        File(base, "$dir/failure.jpg").writeText("picture")
+        File(base, "$dir/crash.txt").writeText("FATAL")
+        fun ev(kind: String, name: String, sha: String) = ai.saffron.jetbrains.ui.StatusEvidence(kind = kind, file = "$dir/$name", sha256 = sha)
+        try {
+            for (sha in listOf("../../../../../x", sha256("frames").uppercase(), sha256("frames").take(63), sha256("frames") + "0")) {
+                assertFalse(sha, ai.saffron.jetbrains.ui.isSha256(sha))
+                for (copy in listOf<() -> Unit>({ checkedCopy("frames".toByteArray(), sha, video, root) }, { ai.saffron.jetbrains.ui.checkedStreamCopy(video, sha, root) })) {
+                    assertThrows(java.io.IOException::class.java, "the run's digest of video.mp4 is not a SHA-256", com.intellij.util.ThrowableRunnable<Throwable> { copy() })
+                }
+                assertEquals("Not opened: the digest the run gave for $dir/video.mp4 is not a SHA-256.", ai.saffron.jetbrains.ui.videoToShow(base.path, ev("video", "video.mp4", sha), "Buy shoes", root).problem)
+                assertEquals("Not opened: the digest the run gave for $dir/failure.jpg is not a SHA-256.", ai.saffron.jetbrains.ui.screenshotToShow(base.path, ev("failure", "failure.jpg", sha), "Buy shoes").problem)
+                assertEquals("Not opened: the digest the run gave for $dir/crash.txt is not a SHA-256.", ai.saffron.jetbrains.ui.crashToShow(base.path, ev("crash", "crash.txt", sha), "Buy shoes").problem)
+            }
+            assertFalse(File(root, "../../../../../x").exists())
+            assertEquals(emptyList<String>(), root.list()!!.toList())
+            assertTrue(ai.saffron.jetbrains.ui.isSha256(sha256("frames")))
+        } finally {
+            base.deleteRecursively()
         }
     }
 
@@ -882,6 +925,10 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals("buy-shoes-android-crash.txt", shown.name)
             assertFalse(shown.isWritable)
             assertEquals("FATAL EXCEPTION: main", String(shown.contentsToByteArray()))
+            // The tab keeps one file per report and digest: opened again, the editor tab already open comes forward.
+            val opened = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, com.intellij.openapi.vfs.VirtualFile>()
+            val once = ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes", opened).file
+            assertSame(once, ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes", opened).file)
             // Opened twice, the same: nothing on disk to rewrite.
             assertEquals("FATAL EXCEPTION: main", String(ai.saffron.jetbrains.ui.crashToShow(base.path, crash, "Buy shoes").file!!.contentsToByteArray()))
             file.writeText("a later crash")

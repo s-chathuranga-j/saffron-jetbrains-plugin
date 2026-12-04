@@ -208,8 +208,24 @@ class StatusEvidence(val kind: String = "failure", val file: String = "", val st
 fun currentEvidence(file: java.io.File, sha256: String?): ByteArray? {
     val bytes = try { file.readBytes() } catch (e: java.io.IOException) { return null }
     if (sha256 == null) return bytes
-    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-    return if (digest == sha256) bytes else null
+    return if (hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)) == sha256) bytes else null
+}
+
+/**
+ * Whether [sha256] is a digest as the runner writes it: 64 lowercase hex characters. The copies' folder is named from
+ * it, and it comes from a report, which may be an imported CI run's: anything else ("../../x") is refused.
+ */
+fun isSha256(sha256: String): Boolean = SHA256.matches(sha256)
+
+private val SHA256 = Regex("[0-9a-f]{64}")
+
+private fun hex(digest: ByteArray) = digest.joinToString("") { "%02x".format(it) }
+
+/** [file]'s SHA-256, streamed: never read into memory. */
+private fun sha256Of(file: java.io.File): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    java.security.DigestInputStream(file.inputStream(), digest).use { it.copyTo(java.io.OutputStream.nullOutputStream()) }
+    return hex(digest.digest())
 }
 
 /**
@@ -232,20 +248,29 @@ fun checkedCopy(bytes: ByteArray, sha256: String, original: java.io.File, root: 
     copySlot(sha256, original, root).also { it.writeBytes(bytes) }
 
 /**
- * [checkedCopy] for a file too big to hold in memory (a device's video, tens of MB): streamed into its copy while
- * hashed. The copy, or null (and no copy) when its bytes are not the ones that run wrote.
+ * [checkedCopy] for a file too big to hold in memory (a device's video, tens of MB): the copy, or null when
+ * [original]'s bytes are no longer the ones that run wrote. A copy that already holds them is reused, never
+ * rewritten under a player that has it open; else the original is streamed, hashed, into a temporary file beside it,
+ * moved into place only on a match. A mismatch leaves an earlier copy as it was.
  */
 fun checkedStreamCopy(original: java.io.File, sha256: String, root: java.io.File = evidenceCopies()): java.io.File? {
     val copy = copySlot(sha256, original, root)
-    val digest = java.security.MessageDigest.getInstance("SHA-256")
-    java.security.DigestInputStream(original.inputStream(), digest).use { input -> copy.outputStream().use { input.copyTo(it) } }
-    if (digest.digest().joinToString("") { "%02x".format(it) } == sha256) return copy
-    copy.delete()
-    return null
+    if (copy.isFile && sha256Of(copy) == sha256) return copy.takeIf { sha256Of(original) == sha256 }
+    val part = java.nio.file.Files.createTempFile(copy.parentFile.toPath(), copy.name, ".part")
+    try {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        java.security.DigestInputStream(original.inputStream(), digest).use { input -> java.nio.file.Files.newOutputStream(part).use { input.copyTo(it) } }
+        if (hex(digest.digest()) != sha256) return null
+        java.nio.file.Files.move(part, copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        return copy
+    } finally {
+        java.nio.file.Files.deleteIfExists(part)
+    }
 }
 
 /** Where [checkedCopy] puts the copy of [original]: one folder per digest, copies untouched for a day removed. */
 private fun copySlot(sha256: String, original: java.io.File, root: java.io.File): java.io.File {
+    if (!isSha256(sha256)) throw java.io.IOException("the run's digest of ${original.name} is not a SHA-256")
     val dir = java.io.File(root, sha256.take(16))
     // Throws with the reason, where File.mkdirs() would only say false.
     java.nio.file.Files.createDirectories(dir.toPath())

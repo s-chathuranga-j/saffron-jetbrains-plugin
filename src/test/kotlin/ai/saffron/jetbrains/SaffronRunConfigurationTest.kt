@@ -607,6 +607,28 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
         }
     }
 
+    fun `test a lens run is named for a platform only on a device scenario, and never takes over another platform's configuration`() = withPlatformProject("""{"mobile":{"ios":{"bundleId":"a","device":"P"},"android":{"apk":"a.apk"}}}""") { base ->
+        val root = FileUtil.toSystemIndependentName(base.toString())
+        fun args(s: com.intellij.execution.RunnerAndConfigurationSettings) = SaffronCommand.arguments(s.configuration as SaffronRunConfiguration)
+        // The platforms a lens names make it a device scenario's: a browser or API scenario's names none, nor does an older runner's.
+        assertEquals("ios", SaffronScenarioRun.lensNamedPlatform(listOf("ios", "android"), "ios"))
+        assertEquals("", SaffronScenarioRun.lensNamedPlatform(listOf("ios", "android"), ""))
+        assertEquals("", SaffronScenarioRun.lensNamedPlatform(null, "ios"))
+        assertEquals("", SaffronScenarioRun.lensNamedPlatform(emptyList(), "ios"))
+        // A browser scenario with the Platform choice on iOS: still passed, never claimed in the name.
+        val web = SaffronScenarioRun.configuration(project, root, "features/p.saffron:Web", "Web", "run", platform = "ios", named = SaffronScenarioRun.lensNamedPlatform(null, "ios"))
+        assertEquals("Run 'Web'", web.name)
+        assertEquals(listOf("run", "--platform", "ios", "--", "features/p.saffron:Web"), args(web))
+        // An iOS run under the plain name (an older runner's lens) is not rewritten by a run on both: its Run tab reruns iOS.
+        val ios = SaffronScenarioRun.configuration(project, root, "features/p.saffron:Both", "Both", "run", platform = "ios", named = "")
+        val both = SaffronScenarioRun.configuration(project, root, "features/p.saffron:Both", "Both", "run")
+        assertNotSame(ios, both)
+        assertEquals("Run 'Both' in features/p.saffron", both.name)
+        assertEquals(listOf("run", "--platform", "ios", "--", "features/p.saffron:Both"), args(ios))
+        assertEquals(listOf("run", "--", "features/p.saffron:Both"), args(both))
+        assertSame(ios, SaffronScenarioRun.configuration(project, root, "features/p.saffron:Both", "Both", "run", platform = "ios", named = ""))
+    }
+
     private fun newConfiguration(name: String = "t"): SaffronRunConfiguration {
         val type = SaffronConfigurationType.INSTANCE
         val settings = RunManager.getInstance(project).createConfiguration(name, type.factory)

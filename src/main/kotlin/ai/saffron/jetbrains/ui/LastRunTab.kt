@@ -97,10 +97,12 @@ internal fun hasReplay(evidence: List<StatusEvidence>): Boolean =
     evidence.any { it.kind == "trace" || it.kind == "requests" }
 
 /**
- * The video a row opens: the first the run kept (a device's video.mp4, a page's video.webm).
- * ponytail: the first only; a scenario with several tabs or sessions has the others in the HTML report.
+ * The video a row opens. A page's first (video.webm, its main page). A [device]'s last: it writes one per hold of the
+ * device (video.mp4, video-2.mp4, ...), in order, and the run failed in the last.
+ * ponytail: one video only; a scenario with several tabs, sessions or holds has the others in the HTML report.
  */
-internal fun videoOf(evidence: List<StatusEvidence>): StatusEvidence? = evidence.firstOrNull { it.kind == "video" }
+internal fun videoOf(evidence: List<StatusEvidence>, device: Boolean = false): StatusEvidence? =
+    evidence.filter { it.kind == "video" }.let { if (device) it.lastOrNull() else it.firstOrNull() }
 
 /** An app's crash report (crash.txt, masked), kept on a red where the app crashed, from saffron-ai 1.6.3. */
 internal fun crashOf(evidence: List<StatusEvidence>): StatusEvidence? = evidence.firstOrNull { it.kind == "crash" }
@@ -155,17 +157,24 @@ internal fun videoToShow(base: String, video: StatusEvidence, scenario: String, 
 /**
  * A row's crash report as a read-only file in the editor, holding the checked text itself: a run writing crash.txt
  * meanwhile cannot change what is shown, and the report is never edited. Named as a copy is (buy-shoes-ios-crash.txt).
- * Reads the disk.
+ * One file per report and digest in [opened], so opening it again shows the editor tab already open. Reads the disk.
  */
-internal fun crashToShow(base: String, crash: StatusEvidence, scenario: String): Shown<VirtualFile> {
+internal fun crashToShow(
+    base: String,
+    crash: StatusEvidence,
+    scenario: String,
+    opened: java.util.concurrent.ConcurrentMap<Pair<String, String>, VirtualFile> = java.util.concurrent.ConcurrentHashMap(),
+): Shown<VirtualFile> {
     val file = evidenceFile(base, crash, "crash report", scenario).let { (f, problem) -> f ?: return Shown(problem = problem) }
     val bytes = currentEvidence(file, crash.sha256) ?: return Shown(problem = replaced("crash report", scenario))
-    return Shown(LightVirtualFile(copyName(file), PlainTextFileType.INSTANCE, String(bytes, Charsets.UTF_8)).apply { isWritable = false })
+    fun make(): VirtualFile = LightVirtualFile(copyName(file), PlainTextFileType.INSTANCE, String(bytes, Charsets.UTF_8)).apply { isWritable = false }
+    return Shown(crash.sha256?.let { opened.getOrPut(crash.file to it, ::make) } ?: make())
 }
 
 /** [ev]'s file under [base], or why it cannot be opened, naming [what] ("screenshot") of [scenario]. Reads the disk. */
 private fun evidenceFile(base: String, ev: StatusEvidence, what: String, scenario: String): Pair<java.io.File?, String?> {
     val file = projectFile(java.nio.file.Path.of(base), ev.file)?.toFile() ?: return null to "Not opened: ${ev.file} is outside the project."
+    if (ev.sha256 != null && !isSha256(ev.sha256)) return null to "Not opened: the digest the run gave for ${ev.file} is not a SHA-256."
     if (!file.isFile) return null to "The $what of \"$scenario\" is gone. ${what.replaceFirstChar { it.uppercase() }}s are kept for the latest run only."
     return file to null
 }
@@ -345,6 +354,11 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     private var rendered: ProjectStatus? = null
     /** The listed run's HTML report, project-relative. */
     private var reportHtml: String? = null
+    /**
+     * Each crash report opened, by file and digest: opened again, its editor tab comes forward rather than a second one.
+     * ponytail: never emptied; a crash report is small and a session opens few.
+     */
+    private val crashReports = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, VirtualFile>()
     private val tree = Tree(model).apply {
         accessibleContext.accessibleName = "Last run results"
         isRootVisible = false
@@ -528,7 +542,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     /** The row's video, checked off the UI thread, then handed to the system, which opens it with the file type's default app. */
     private fun openVideo(): Boolean {
         val a = selected() ?: return false
-        val video = videoOf(a.evidence)
+        val video = videoOf(a.evidence, device = attentionPlatform(a) != null)
         if (video == null) {
             note.text = "No video of \"${a.scenario}\". Set \"video\": \"retain-on-failure\" in saffron.config.json, then run again."
             return false
@@ -537,7 +551,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         clearNote()
         offUiThread(project, alive, { videoToShow(base, video, a.scenario) }) { shown ->
             shown.problem?.let { note.text = it }
-            shown.file?.let { BrowserUtil.browse(it.toURI()) }
+            // The path, not a file: URI, which goes to the browser the IDE is set to: the system opens it with the type's app.
+            shown.file?.let { BrowserUtil.open(it.absolutePath) }
         }
         return true
     }
@@ -551,7 +566,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         }
         val base = projectRoot.toString()
         clearNote()
-        offUiThread(project, alive, { crashToShow(base, crash, a.scenario) }) { shown ->
+        offUiThread(project, alive, { crashToShow(base, crash, a.scenario, crashReports) }) { shown ->
             shown.problem?.let { note.text = it }
             shown.file?.let { OpenFileDescriptor(project, it).navigate(true) }
         }
