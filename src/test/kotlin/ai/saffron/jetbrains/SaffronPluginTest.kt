@@ -2328,6 +2328,30 @@ class SaffronPluginTest : BasePlatformTestCase() {
         }
     }
 
+    // saffron-ai 1.6.4: a result run on a cloud device or a real iPhone names that device, from this run's report (status
+    // leaves it out) and in an imported run's results, as text of one line.
+    fun `test a Last Run app row and a CI results row name the device they ran on, as text`() {
+        val root = Files.createTempDirectory("saffron-device-label").toRealPath()
+        try {
+            Files.createDirectories(root.resolve(".saffron/reports"))
+            Files.writeString(root.resolve(".saffron/reports/latest.json"), """{"startedAt":"p1","scenarios":[{"feature":"features/app.saffron","scenario":"Sign in","browser":"ios","platform":"ios","steps":[],"device":{"label":"iPhone 15 Pro on BrowserStack, 27\n<b>x</b>"}}]}""")
+            val a = Gson().fromJson("""{"feature":"features/app.saffron","scenario":"Sign in","status":"red","platform":"ios","browser":"ios"}""", StatusAttention::class.java)
+            val lines = ai.saffron.jetbrains.ui.reportLines(root, "p1", listOf(a))!!
+            assertEquals("iPhone 15 Pro on BrowserStack, 27", lines.deviceFor(a))
+            assertEquals("Sign in · iOS, iPhone 15 Pro on BrowserStack, 27", ai.saffron.jetbrains.ui.attentionLabel(a, matrix = false, device = lines.deviceFor(a)))
+            assertEquals(listOf("Ran on iPhone 15 Pro on BrowserStack, 27."), lines.linesFor(a))
+            assertTrue(lines.anyRows)
+            // Another run's report names no device.
+            assertNull(ai.saffron.jetbrains.ui.reportLines(root, "p2", listOf(a)))
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+        val view = viewed.replace(""""scenario":"Add","status":"yellow",""", """"scenario":"Add","status":"yellow","browser":"android","device":"Samsung Galaxy S25 on BrowserStack, 17.0\nmore",""")
+        val add = viewRows(Gson().fromJson(view, RunView::class.java), null).map(::node).first { it.scenario?.scenario == "Add" }
+        assertEquals("Add · Samsung Galaxy S25 on BrowserStack, 17.0", add.label)
+        assertTrue(add.tooltip!!, add.tooltip!!.contains("(android, Samsung Galaxy S25 on BrowserStack, 17.0)"))
+    }
+
     // Review: each listed row scanned every report scenario, on the UI thread, at every render (5,000 red rows froze the
     // IDE). The report is indexed once, off the UI thread, and each row looked up by key.
     fun `test Last Run works out a large report's lines once, by key`() {

@@ -60,11 +60,14 @@ internal fun thisRun(run: StatusLastRun): ThisRun? = run.combined?.takeIf { it.e
 /** The device a row ran on, "ios" or "android": saffron-ai 1.6.3's `platform`, else `browser`, which holds it before then. Null for a browser or API row. */
 internal fun attentionPlatform(a: StatusAttention): String? = a.platform ?: a.browser?.takeIf { it == "ios" || it == "android" }
 
-/** A device row always says its platform; a browser matrix lists a scenario once per browser, and the label says which. */
-internal fun attentionLabel(a: StatusAttention, matrix: Boolean): String {
+/**
+ * A device row always says its platform, and the device it ran on where the run's report names one (a cloud device or
+ * an iPhone, saffron-ai 1.6.4); a browser matrix lists a scenario once per browser, and the label says which.
+ */
+internal fun attentionLabel(a: StatusAttention, matrix: Boolean, device: String? = null): String {
     val platform = attentionPlatform(a)
     return when {
-        platform != null -> "${a.scenario} · ${PLATFORM_LABELS[platform] ?: platform}"
+        platform != null -> "${a.scenario} · ${PLATFORM_LABELS[platform] ?: platform}" + (device?.let { ", $it" } ?: "")
         matrix && a.browser != null -> "${a.scenario} · ${a.browser}"
         else -> a.scenario
     }
@@ -303,8 +306,12 @@ internal class ReportLines(
     val teardownFailed: Boolean,
     private val kept: Set<String> = emptySet(),
     val thisRun: ThisRun? = null,
+    /** The device each listed row ran on, where the report names one: status leaves it out. */
+    private val devices: Map<String, String> = emptyMap(),
 ) {
-    fun linesFor(a: StatusAttention): List<String> = byRow[keyOf(a)].orEmpty()
+    fun linesFor(a: StatusAttention): List<String> = listOfNotNull(deviceFor(a)?.let { "Ran on $it." }) + byRow[keyOf(a)].orEmpty()
+    fun deviceFor(a: StatusAttention): String? = devices[keyOf(a)]?.takeIf { attentionPlatform(a) != null }
+    val anyRows: Boolean get() = byRow.isNotEmpty() || devices.isNotEmpty()
     fun keptFromEarlier(a: StatusAttention): Boolean = keyOf(a) in kept
 }
 
@@ -324,11 +331,15 @@ internal fun reportLines(base: java.nio.file.Path, startedAt: String, attention:
     val listed = attention.mapTo(HashSet(), ::keyOf)
     val byRow = listed.mapNotNull { key -> byKey[key]?.let { s -> scenarioLines(report, s).takeIf { it.isNotEmpty() }?.let { key to it } } }.toMap()
     val kept = listed.filterTo(HashSet()) { key -> byKey[key]?.let { keptFromEarlier(report, it) } == true }
-    return ReportLines(byRow, cleanupSummary(report, byKey, listed), teardownFailed(report), kept, thisRunOf(report))
+    // An imported report's name is text, one line.
+    val devices = listed.mapNotNull { key ->
+        byKey[key]?.get("device")?.takeIf { it.isJsonObject }?.asJsonObject?.get("label")?.let(::text)?.lineSequence()?.first()?.trim()?.takeIf { it.isNotEmpty() }?.let { key to it }
+    }.toMap()
+    return ReportLines(byRow, cleanupSummary(report, byKey, listed), teardownFailed(report), kept, thisRunOf(report), devices)
 }
 
 private class RunRow(
-    val label: String,
+    var label: String,
     var detail: String = "",
     val icon: Icon? = null,
     var tooltip: String? = null,
@@ -462,11 +473,15 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
                 val own = folded ?: report.thisRun
                 if (attention.isEmpty() && !run.interrupted) tree.emptyText.text = lastRunEmptyText(status, report.teardownFailed, own)
                 if (folded == null && report.thisRun != null && attention.isNotEmpty()) model.insertNodeInto(headline(report.thisRun), root, 0)
-                if (report.byRow.isNotEmpty()) {
+                if (report.anyRows) {
                     for (node in root.depthFirstEnumeration().toList()) {
                         val r = (node as? DefaultMutableTreeNode)?.userObject as? RunRow ?: continue
                         val a = r.attention ?: continue
                         report.linesFor(a).takeIf { it.isNotEmpty() }?.let { r.tooltip = attentionTooltip(a, screenshotOf(a.evidence) != null, it) }
+                        report.deviceFor(a)?.let {
+                            r.label = attentionLabel(a, run.browsers != null, it)
+                            model.nodeChanged(node)
+                        }
                         // The runner's report marks it "from the run of ..." too: this run did not run it.
                         if (report.keptFromEarlier(a)) {
                             r.detail = listOf(r.detail, "from an earlier run").filter { it.isNotEmpty() }.joinToString(" · ")

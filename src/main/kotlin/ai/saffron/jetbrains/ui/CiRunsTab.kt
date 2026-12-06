@@ -150,6 +150,8 @@ class CiScenario(
     val browser: String? = null,
     /** Why a red is not the app's ("recorder", "environment", ...): the run did not get to test it. */
     val blocked: String? = null,
+    /** The device it ran on, where the runner names one (a cloud device or an iPhone, saffron-ai 1.6.4): another run's text. */
+    val device: String? = null,
 )
 /** [platform]: "ios" or "android" for a device proposal, from saffron-ai 1.6.0. */
 class CiViewProposal(val feature: String = "", val scenario: String = "", val verified: Boolean? = null, val importable: Boolean = false, val reason: String? = null, val platform: String? = null)
@@ -307,11 +309,13 @@ internal fun viewRows(view: RunView?, problem: String?, version: String? = null,
             // A red the app did not cause is not run, greyed as the runner's results page shows it.
             val notRun = if (status == "red" && s.blocked != null) listOfNotNull("not run", BLOCKED_LABEL[s.blocked]).joinToString(" · ") else null
             val detail = (listOfNotNull(notRun) + found.filter { notRun == null || it != "failed" } + listOfNotNull(proof)).joinToString(" · ")
+            val device = s.device?.lineSequence()?.first()?.trim()?.ifEmpty { null }
+            val where = listOfNotNull(s.browser, device).joinToString(", ")
             rows += row(
-                (s.displayName ?: s.scenario) + (if (view.browsers != null && s.browser != null) " · ${s.browser}" else ""),
+                listOfNotNull(s.displayName ?: s.scenario, s.browser?.takeIf { view.browsers != null }, device).joinToString(" · "),
                 detail,
                 if (notRun != null) AllIcons.RunConfigurations.TestIgnored else if (status == "red") AllIcons.RunConfigurations.TestFailed else AllIcons.General.Warning,
-                tooltipHtml("${s.feature} › ${s.scenario}" + (s.browser?.let { " ($it)" } ?: ""), s.failingStep, firstError, s.narrative, if (s.trace != null) "Double-click or Open Trace replays it." else null),
+                tooltipHtml("${s.feature} › ${s.scenario}" + (if (where.isNotEmpty()) " ($where)" else ""), s.failingStep, firstError, s.narrative, if (s.trace != null) "Double-click or Open Trace replays it." else null),
                 scenario = s,
             )
         }
