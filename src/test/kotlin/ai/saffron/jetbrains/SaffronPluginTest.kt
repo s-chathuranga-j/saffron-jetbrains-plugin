@@ -1424,7 +1424,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
             FileEditorManager.getInstance(project).openFile(file, true)
             val tab = ProposalsTab(project, testRootDisposable)
             val toolbar = UIUtil.findComponentOfType(tab.toolbar as JComponent, ActionToolbarImpl::class.java)!!
-            val eject = (toolbar.actionGroup as DefaultActionGroup).childActionsOrStubs.single { it.templateText == "Eject to Playwright" }
+            val eject = (toolbar.actionGroup as DefaultActionGroup).childActionsOrStubs.single { it.templateText == "Eject Recordings" }
             eject.actionPerformed(TestActionEvent.createTestEvent(eject))
             fun ejects() = com.intellij.execution.RunManager.getInstance(project).allConfigurationsList.filterIsInstance<ai.saffron.jetbrains.run.SaffronRunConfiguration>().filter { it.command == "eject" }
             // The file's Saffron project is found off the UI thread: nothing is asked or run before that.

@@ -248,7 +248,7 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
             action("Accept a StepSet's Steps", "saffron accept <ticked file> --step-set <name>: file one StepSet's steps for other scenarios to reuse, the proposal left pending", AllIcons.Nodes.Folder) { acceptStepSet() },
             action("Open Draft Pull Request", "saffron export --branch <name>: push the pending proposals to a new branch and open a draft pull request", AllIcons.Vcs.Push) { exportPullRequest() },
             action("Export Bundle", "saffron export: the pending proposals, the last run's report, screenshots and traces in one bundle", AllIcons.Actions.Download) { exportBundle() },
-            action("Eject to Playwright", "saffron eject: write the committed recordings as Playwright specs in the project", AllIcons.Actions.Execute) { eject() },
+            action("Eject Recordings", "saffron eject: write the committed recordings as Playwright specs in the project, and @mobile scenarios as Mobilewright Test specs", AllIcons.Actions.Execute) { eject() },
             action("Refresh", "Reload the status", AllIcons.Actions.Refresh) { refreshStatus() },
         )
         list.addListSelectionListener {
@@ -458,7 +458,7 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
     private fun eject() {
         val open = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()?.takeIf { it.extension == "saffron" || it.extension == "feature" }
         // The open file's own Saffron project, which may be nested in the one the tool window shows: eject reads its
-        // recordings and config and writes its playwright/ folder, as VS Code does.
+        // recordings and config and writes its playwright/ and mobilewright/ folders, as VS Code does.
         val service = SaffronStatusService.getInstance(project)
         val shown = service.root
         val roots = service.roots
@@ -474,14 +474,14 @@ class ProposalsTab(project: Project, parent: Disposable) : StatusTab(project, pa
     }
 
     private fun confirmEject(root: Path, rel: String?) {
-        val ask = "Write the committed recordings as Playwright specs in the project's playwright/ folder? Files saffron eject did not write are kept."
+        val ask = "Write the committed recordings as specs in the project: Playwright specs in its playwright/ folder, and @mobile scenarios as Mobilewright Test specs in its mobilewright/ folder (saffron-ai 1.6.6 or later)? Files saffron eject did not write are kept."
         val paths = if (rel != null) {
-            when (Messages.showYesNoCancelDialog(project, ask, "Eject to Playwright", "This File ($rel)", "Every Feature File", "Cancel", Messages.getQuestionIcon())) {
+            when (Messages.showYesNoCancelDialog(project, ask, "Eject Recordings", "This File ($rel)", "Every Feature File", "Cancel", Messages.getQuestionIcon())) {
                 Messages.YES -> SaffronCommand.joinPaths(listOf(rel))
                 Messages.NO -> ""
                 else -> return
             }
-        } else if (Messages.showYesNoDialog(project, ask, "Eject to Playwright", "Write Specs", "Cancel", Messages.getQuestionIcon()) == Messages.YES) "" else return
+        } else if (Messages.showYesNoDialog(project, ask, "Eject Recordings", "Write Specs", "Cancel", Messages.getQuestionIcon()) == Messages.YES) "" else return
         SaffronRunner.execute(project, "Saffron: eject") {
             it.command = "eject"
             it.paths = paths
