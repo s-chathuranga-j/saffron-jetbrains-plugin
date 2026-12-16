@@ -1723,6 +1723,91 @@ class SaffronPluginTest : BasePlatformTestCase() {
         }
     }
 
+    /** A run's note as the next saffron-ai keeps it while it goes; [live] is its src/cli/live-run.ts. */
+    private fun runNote(pid: Long = ProcessHandle.current().pid(), host: String = ai.saffron.jetbrains.ui.hostName, at: Instant = Instant.now(), live: String = "") =
+        """{"pid":$pid,"host":"$host","at":"$at","project":"p","command":"saffron run shop.saffron"${if (live.isEmpty()) "" else ""","live":$live"""}}"""
+
+    private val liveRun = """{"startedAt":"s1","phase":"running","total":6,"passed":1,"pending":1,"failed":1,"notRun":1,"waiting":1,"aiCalls":2,"costUsd":0.5,"browsers":["chromium"],"now":[
+        {"feature":"features/shop.saffron","scenario":"Pay (example 2)","name":"Pay","browser":"chromium","worker":"1","step":2,"steps":8},
+        {"feature":"features/shop.saffron","scenario":"Refund","name":"Refund","browser":"chromium","worker":"agent","step":0,"steps":3,"agent":"recording step 1\nmore"}],"attention":[
+        {"feature":"features/shop.saffron","scenario":"Sign in","name":"Sign in","browser":"chromium","status":"red","error":"Wrong password\nCall log"},
+        {"feature":"features/shop.saffron","scenario":"Search","name":"Search","browser":"chromium","status":"red","blocked":"recorder"},
+        {"feature":"features/shop.saffron","scenario":"Add","name":"Add","browser":"chromium","status":"yellow"}]}"""
+
+    fun `test a run's note counts while the run lives, and says where it is`() {
+        val base = Files.createTempDirectory("saffron-live")
+        try {
+            assertEmpty(ai.saffron.jetbrains.ui.liveRuns(base))
+            val dir = Files.createDirectories(base.resolve(".saffron/reports/running"))
+            Files.writeString(dir.resolve("99999999.json"), runNote(pid = 99999999))
+            Files.writeString(dir.resolve("2.json"), runNote(host = "another-machine"))
+            // Its number was taken by a later process: this one started after the note was written.
+            Files.writeString(dir.resolve("3.json"), runNote(at = Instant.parse("2001-01-01T00:00:00Z")))
+            Files.writeString(dir.resolve("4.json"), "{\"pid\":")
+            Files.writeString(dir.resolve("5.json.tmp"), runNote())
+            assertEmpty(ai.saffron.jetbrains.ui.liveRuns(base))
+            // Left where they are: the next run takes them away.
+            assertEquals(5, dir.toFile().list()!!.size)
+            Files.writeString(dir.resolve("6.json"), runNote(live = liveRun))
+            val run = ai.saffron.jetbrains.ui.liveRuns(base).single()
+            assertTrue(ai.saffron.jetbrains.ui.runText(run), Regex("pid \\d+, started \\d\\d:\\d\\d: saffron run shop\\.saffron").matches(ai.saffron.jetbrains.ui.runText(run)))
+            val live = run.live!!
+            assertEquals("4 of 6 done · 1 failed · 1 pending review · 1 not run · 1 waiting for the agent · 2 AI calls, \$0.50", ai.saffron.jetbrains.ui.liveCounts(live))
+            assertEquals(
+                listOf("Sign in" to "failed · Wrong password", "Search" to "not run", "Add" to "pending review", "Pay (example 2)" to "step 3 of 8", "Refund" to "with the agent · recording step 1"),
+                (live.attention + live.now).map { ai.saffron.jetbrains.ui.liveLabel(it, live) to ai.saffron.jetbrains.ui.liveDetail(it) },
+            )
+            // Several lanes: each row says its own, an app's by its platform's name.
+            val lanes = live.copy(browsers = listOf("chromium", "ios"))
+            assertEquals("Pay (example 2) · chromium", ai.saffron.jetbrains.ui.liveLabel(live.now[0], lanes))
+            assertEquals("Pay (example 2) · iOS", ai.saffron.jetbrains.ui.liveLabel(live.now[0].copy(browser = "ios", platform = "ios"), lanes))
+            assertEquals("getting ready", ai.saffron.jetbrains.ui.liveCounts(null))
+        } finally {
+            base.toFile().deleteRecursively()
+        }
+    }
+
+    fun `test this machine has the name Node gives it in a run's note`() {
+        // The note's host is os.hostname(): another name here, and no run is ever shown.
+        val node = runCatching { ProcessBuilder("node", "-p", "require('os').hostname()").start().inputStream.bufferedReader().readText().trim() }.getOrNull() ?: return
+        assertEquals(node.lowercase(), ai.saffron.jetbrains.ui.hostName.lowercase())
+    }
+
+    fun `test Last Run shows a run while it goes, above the last run's results, and loads its results when it ends`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val note = base.resolve(".saffron/reports/running/${ProcessHandle.current().pid()}.json")
+        try {
+            Files.createDirectories(note.parent)
+            standInCases(base, """  *) echo x >> calls; echo '{"packageInstalled":true,"lastRun":{"totals":{"scenarios":1,"red":1},"attention":[{"feature":"features/a.saffron","scenario":"Before","baseScenario":"Before","status":"red","evidence":[]}]}}' ;;""")
+            val tab = LastRunTab(project, testRootDisposable)
+            fun tree(name: String) = UIUtil.findComponentsOfType(tab, Tree::class.java).singleOrNull { it.accessibleContext.accessibleName == name }
+            fun rows(name: String) = tree(name)?.let { (it.model.root as DefaultMutableTreeNode).preorderEnumeration().toList().drop(1).map { n -> n.toString() } }
+            fun calls() = base.resolve("calls").toFile().takeIf { it.exists() }?.readLines()?.size ?: 0
+            PlatformTestUtil.waitWithEventsDispatching("the status never loaded", { rows("Last run results") == listOf("Failed", "Before") }, 60)
+            assertNull(rows("Runs going now"))
+            val before = calls()
+            Files.writeString(note, runNote(live = liveRun))
+            tab.readLive()
+            PlatformTestUtil.waitWithEventsDispatching("the run never showed", { rows("Runs going now") == listOf("Running now", "Sign in", "Search", "Add", "Pay (example 2)", "Refund") }, 10)
+            assertEquals(listOf("Failed", "Before"), rows("Last run results"))
+            // Closed by hand, it stays closed at the next reading.
+            val live = tree("Runs going now")!!
+            live.collapseRow(0)
+            Files.writeString(note, runNote(live = liveRun.replace("\"passed\":1", "\"passed\":2")))
+            tab.readLive()
+            PlatformTestUtil.waitWithEventsDispatching("the run was not read again", { live.rowCount == 1 && (((live.model.root as DefaultMutableTreeNode).firstChild as DefaultMutableTreeNode).userObject.let { u -> u.javaClass.getDeclaredField("detail").apply { isAccessible = true }.get(u) } as String).startsWith("5 of 6 done") }, 10)
+            assertEquals(before, calls())
+            Files.delete(note)
+            tab.readLive()
+            PlatformTestUtil.waitWithEventsDispatching("the ended run's results were not loaded", { rows("Runs going now") == null && calls() > before }, 60)
+        } finally {
+            base.resolve("node_modules").toFile().deleteRecursively()
+            base.resolve(".saffron").toFile().deleteRecursively()
+            base.resolve("calls").toFile().delete()
+        }
+    }
+
     fun `test work off the UI thread never comes back to a tab disposed meanwhile`() {
         val gate = java.util.concurrent.CountDownLatch(1)
         val returned = java.util.concurrent.CountDownLatch(2)

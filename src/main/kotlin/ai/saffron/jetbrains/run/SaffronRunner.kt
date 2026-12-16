@@ -14,13 +14,44 @@ import com.intellij.openapi.ui.DialogBuilder
 import com.intellij.openapi.ui.Messages
 import ai.saffron.jetbrains.ui.FLAGGABLE_NOTES
 import ai.saffron.jetbrains.ui.includeFlaggedArgs
+import ai.saffron.jetbrains.ui.LiveNote
+import ai.saffron.jetbrains.ui.liveRuns
+import ai.saffron.jetbrains.ui.runText
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.ui.components.JBCheckBox
 import java.awt.GridLayout
+import java.nio.file.Path
 import javax.swing.JLabel
 import javax.swing.JPanel
 
 /** Runs a Saffron configuration from anywhere in the plugin (tool window buttons). */
 object SaffronRunner {
+
+    /**
+     * Whether [c] may start while another run goes in its project, wherever that was started: asked, as the runner's
+     * own UI and the VS Code extension ask.
+     * ponytail: a run says it goes once Node has started, so a second click in that half second is not asked about.
+     */
+    fun mayRunBeside(c: SaffronRunConfiguration): Boolean {
+        val root = Path.of(c.resolvedWorkingDirectory ?: return true)
+        val app = ApplicationManager.getApplication()
+        // Launches come on the UI thread: the notes and this machine's name are read off it.
+        val runs = if (app.isDispatchThread) ProgressManager.getInstance().runProcessWithProgressSynchronously(ThrowableComputable<List<LiveNote>, RuntimeException> { liveRuns(root) }, "Looking for Saffron Runs", false, c.project) else liveRuns(root)
+        if (runs.isEmpty()) return true
+        var answer = Messages.CANCEL
+        app.invokeAndWait {
+            answer = Messages.showOkCancelDialog(
+                c.project,
+                runs.joinToString("") { "Going now: ${runText(it)}.\n" } + "Runs at once share the app, its data, the recordings and the report, so each can fail on what the other changes.",
+                "A Run Is Going in This Project",
+                "Run Anyway",
+                "Cancel",
+                Messages.getWarningIcon(),
+            )
+        }
+        return answer == Messages.OK
+    }
 
     /**
      * The name [prepare] gives [name], past any saved configuration of it

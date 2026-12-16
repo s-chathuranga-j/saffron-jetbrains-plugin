@@ -16,11 +16,15 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.ide.util.treeView.TreeState
+import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.DoubleClickListener
+import com.intellij.ui.JBSplitter
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.treeStructure.Tree
+import com.intellij.util.Alarm
 import com.intellij.util.ui.tree.TreeUtil
 import java.awt.BorderLayout
 import java.awt.event.MouseEvent
@@ -344,9 +348,14 @@ private class RunRow(
     val icon: Icon? = null,
     var tooltip: String? = null,
     val attention: StatusAttention? = null,
+    /** The scenario of a run going now. */
+    val live: LiveRow? = null,
 ) {
     override fun toString(): String = label
 }
+
+/** How often a run going is read again: it writes where it is three times a second. */
+private const val LIVE_EVERY_MS = 1000
 
 /**
  * What the last run left to look at: failed scenarios, then healed ones.
@@ -370,8 +379,18 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
      * ponytail: never emptied; a crash report is small and a session opens few.
      */
     private val crashReports = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, VirtualFile>()
-    private val tree = Tree(model).apply {
-        accessibleContext.accessibleName = "Last run results"
+    private val tree = rows(model, "Last run results")
+
+    /** The runs going now, above the last run's results while there is one. */
+    private val liveRoot = DefaultMutableTreeNode(RunRow("Running"))
+    private val liveModel = DefaultTreeModel(liveRoot)
+    private val liveTree = rows(liveModel, "Runs going now")
+    private var liveShown: List<LiveNote> = emptyList()
+    private val liveAlarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, parent)
+    private val split = JBSplitter(true, 0.5f)
+
+    private fun rows(model: DefaultTreeModel, name: String) = Tree(model).apply {
+        accessibleContext.accessibleName = name
         isRootVisible = false
         showsRootHandles = true
         cellRenderer = object : ColoredTreeCellRenderer() {
@@ -394,8 +413,19 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
             action("Open Scenario", "Jump to the selected scenario in its feature file", AllIcons.Actions.EditSource) { openScenario() },
             action("Open Report", "The last run's HTML report in the browser: every scenario and step", AllIcons.Nodes.PpWeb) { openReport() },
             action("Refresh", "Reload the status", AllIcons.Actions.Refresh) { refreshStatus() },
+            action("Open Runner UI", "The runner's own window for this project, in the browser (saffron ui, beta): runs shown live, traces, proposals and settings. It stops with its Run tab", AllIcons.General.Web) {
+                val version = rendered?.version.orEmpty()
+                if (version.isNotEmpty() && !runnerAtLeast(version, 1, 5, 0)) note.text = "The runner UI needs saffron-ai 1.5.0 or later; this project has $version."
+                else SaffronRunner.execute(project, "Saffron: runner UI") { it.command = "ui" }
+            },
         )
         tree.emptyText.text = "Loading…"
+        object : DoubleClickListener() {
+            override fun onDoubleClick(event: MouseEvent): Boolean {
+                val row = ((liveTree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? RunRow)?.live ?: return false
+                return openScenario(features, row.feature, row.name ?: row.scenario)
+            }
+        }.installOn(liveTree)
         object : DoubleClickListener() {
             // The scenario only when there is no picture: a picture that is
             // gone or replaced says so on the note, and jumping away would hide it.
@@ -408,9 +438,53 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         tree.addTreeSelectionListener { clearNote() }
         setContent(JPanel(BorderLayout()).apply {
             add(note, BorderLayout.NORTH)
-            add(JBScrollPane(tree), BorderLayout.CENTER)
+            add(split.apply { secondComponent = JBScrollPane(tree) }, BorderLayout.CENTER)
         })
         start()
+        follow()
+    }
+
+    /** Reads the runs going now again and again, while the tab is shown: one started in a terminal tells the IDE nothing. */
+    private fun follow() {
+        liveAlarm.addRequest({
+            if (isShowing) readLive()
+            follow()
+        }, LIVE_EVERY_MS)
+    }
+
+    /** The project's runs going now, read here (it reads the disk) and shown on the UI thread. */
+    internal fun readLive() {
+        val base = projectRoot
+        val runs = liveRuns(base)
+        ApplicationManager.getApplication().invokeLater({ if (base == projectRoot) showLive(runs) }) { alive.isDisposed || project.isDisposed }
+    }
+
+    private fun showLive(runs: List<LiveNote>) {
+        if (runs == liveShown) return
+        // The last one ended: its results are the last run's now.
+        if (runs.isEmpty()) refreshStatus()
+        liveShown = runs
+        val was = TreeState.createOn(liveTree, liveRoot)
+        val opened = liveRoot.childCount
+        liveRoot.removeAllChildren()
+        for (run in runs) {
+            val header = DefaultMutableTreeNode(RunRow("Running now", liveCounts(run.live), AnimatedIcon.Default.INSTANCE, tooltipHtml(runText(run), "Progress only: the results of record are the report the run writes at its end.")))
+            liveRoot.add(header)
+            val live = run.live ?: continue
+            for (r in live.attention + live.now) {
+                val icon = when {
+                    r.status == null -> if (r.agent != null) AllIcons.Actions.Lightning else AllIcons.Actions.Execute
+                    r.status != "red" -> AllIcons.General.Warning
+                    r.blocked != null -> AllIcons.RunConfigurations.TestIgnored
+                    else -> AllIcons.General.Error
+                }
+                header.add(DefaultMutableTreeNode(RunRow(liveLabel(r, live), liveDetail(r), icon, tooltipHtml("${r.feature} › ${r.scenario}", r.error, "Double-click opens the scenario."), live = r)))
+            }
+        }
+        liveModel.reload()
+        // One closed or selected stays so from one reading to the next.
+        if (opened == runs.size) was.applyTo(liveTree, liveRoot) else TreeUtil.expandAll(liveTree)
+        split.firstComponent = if (runs.isEmpty()) null else split.firstComponent ?: JBScrollPane(liveTree)
     }
 
     override fun render(status: ProjectStatus?) {

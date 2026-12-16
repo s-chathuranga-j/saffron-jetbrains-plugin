@@ -17,7 +17,7 @@ import java.nio.file.Path
 object SaffronCommand {
 
     // export and eject too: the Proposals tab runs them, and a configuration naming a command not listed here never starts (found in review).
-    val COMMANDS: List<String> = listOf("run", "report", "trace", "accept", "reject", "prune", "login", "export", "eject")
+    val COMMANDS: List<String> = listOf("run", "report", "trace", "accept", "reject", "prune", "login", "export", "eject", "ui")
 
     /** Nothing is spawned for a project the user has not trusted: its node_modules and config are its own code. */
     fun trusted(project: Project): Boolean = isTrusted?.invoke(null, project) as? Boolean ?: false
@@ -139,6 +139,8 @@ object SaffronCommand {
             }
             // The bundle, or with `--branch <name>` in the extra arguments a draft pull request (the tool window asks first).
             "export" -> args += "export"
+            // The runner's own window in the browser, until its Run tab is stopped.
+            "ui" -> args += "ui"
             // Playwright specs: the field holds feature files, after `--` as a run's targets are; blank is every one.
             "eject" -> {
                 args += "eject"

@@ -23,6 +23,9 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.FileUtil
@@ -736,7 +739,7 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
         c.command = "bogus"
         assertThrows(
             RuntimeConfigurationError::class.java,
-            "Unknown Saffron command \"bogus\"; use run, report, trace, accept, reject, prune, login, export or eject",
+            "Unknown Saffron command \"bogus\"; use run, report, trace, accept, reject, prune, login, export, eject or ui",
             ThrowableRunnable<Throwable> { c.checkConfiguration() },
         )
     }
@@ -1261,6 +1264,41 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
         } finally {
             listOf("Saffron: run all", "Saffron: export to x", "Saffron: eject", "Saffron: prune").forEach { n -> runManager.findConfigurationByTypeAndName(type, n)?.let(runManager::removeConfiguration) }
         }
+    }
+
+    fun `test a run beside one going in its project, started in a terminal, is asked about by name`() {
+        val base = Path.of(project.basePath!!)
+        val note = base.resolve(".saffron/reports/running/${ProcessHandle.current().pid()}.json")
+        val asked = mutableListOf<String>()
+        var answer = Messages.CANCEL
+        val c = SaffronConfigurationType.INSTANCE.factory.createTemplateConfiguration(project) as SaffronRunConfiguration
+        try {
+            TestDialogManager.setTestDialog { asked += it; answer }
+            assertTrue(SaffronRunner.mayRunBeside(c))
+            assertEmpty(asked)
+            Files.createDirectories(note.parent)
+            Files.writeString(note, """{"pid":${ProcessHandle.current().pid()},"host":"${ai.saffron.jetbrains.ui.hostName}","at":"${java.time.Instant.now()}","command":"saffron run shop.saffron"}""")
+            assertFalse(SaffronRunner.mayRunBeside(c))
+            assertTrue(asked.single(), Regex("(?s)Going now: pid \\d+, started \\d\\d:\\d\\d: saffron run shop\\.saffron\\.\n.+").matches(asked.single()))
+            // Asked where every launch goes through, the Run button and Rerun included: refused, nothing starts and nothing is said.
+            val executor = com.intellij.execution.executors.DefaultRunExecutor.getRunExecutorInstance()
+            val environment = com.intellij.execution.runners.ExecutionEnvironmentBuilder.create(project, executor, c).build()
+            assertThrows(com.intellij.execution.RunCanceledByUserException::class.java, ThrowableRunnable<Throwable> { c.getState(executor, environment).execute(executor, environment.runner) })
+            assertSize(2, asked)
+            answer = Messages.OK
+            assertTrue(SaffronRunner.mayRunBeside(c))
+        } finally {
+            TestDialogManager.setTestDialog(TestDialog.DEFAULT)
+            base.resolve(".saffron").toFile().deleteRecursively()
+        }
+    }
+
+    fun `test the runner UI starts as saffron ui`() {
+        val c = SaffronConfigurationType.INSTANCE.factory.createTemplateConfiguration(project) as SaffronRunConfiguration
+        Files.createDirectories(Path.of(project.basePath!!))
+        c.command = "ui"
+        assertEquals(listOf("ui"), SaffronCommand.arguments(c))
+        c.checkConfiguration()
     }
 
     fun `test Accept All never becomes the configuration the Run button repeats`() {
