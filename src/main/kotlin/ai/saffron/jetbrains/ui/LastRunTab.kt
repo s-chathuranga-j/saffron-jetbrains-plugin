@@ -50,6 +50,7 @@ internal fun lastRunEmptyText(status: ProjectStatus?, teardownFailed: Boolean = 
         // The runner exits 2 for it (VS Code's words).
         teardownFailed -> "Teardown failed: the scenarios passed; check for processes or containers left running"
         // A run of named scenarios folded into the earlier report: its own counts, the kept rows apart.
+        (run.accessibility?.notMet ?: 0) > 0 -> "Every scenario passed, ${notMetText(run.accessibility!!.notMet)}: ${thisRun?.counts ?: "${run.totals.green} green"}"
         thisRun != null -> "Everything passed: ${thisRun.counts} in this run, ${thisRun.earlierRows} more in the report from earlier runs"
         else -> "Everything passed: ${run.totals.green} green in the last run"
     }
@@ -448,7 +449,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     private fun follow() {
         liveAlarm.addRequest({
             if (isShowing) readLive()
-            follow()
+            // The tab may have closed while this read the disk.
+            if (!alive.isDisposed) follow()
         }, LIVE_EVERY_MS)
     }
 
@@ -533,6 +535,14 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         // A run of named scenarios folded into the earlier report: its own counts head the rows, which may be earlier runs'.
         val folded = run?.let(::thisRun)
         if (folded != null && !attention.isNullOrEmpty()) root.insert(headline(folded), 0)
+        // What the accessibility checks found. A run that lists no scenario says above it what the empty tree would have.
+        var emptyRow: DefaultMutableTreeNode? = null
+        run?.accessibility?.let { a ->
+            if (root.childCount == 0) emptyRow = DefaultMutableTreeNode(RunRow(tree.emptyText.text, "", AllIcons.General.Information)).also { root.add(it) }
+            val told = a.new > 0 || a.notMet > 0 || a.notRun > 0 || a.scanned == 0
+            root.add(DefaultMutableTreeNode(RunRow("Accessibility", a.text(), if (told) AllIcons.General.Warning else AllIcons.General.Information,
+                "Open Report shows each problem in its Accessibility view: where it is and how to fix it.")))
+        }
         model.reload()
         TreeUtil.expandAll(tree)
         // The rows each database check found are in the run's report, not in status: added to the tooltips once read.
@@ -545,7 +555,13 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
                 if (report == null || rendered !== status) return@offUiThread
                 // An older runner's status has no counts of this run's own: the report's.
                 val own = folded ?: report.thisRun
-                if (attention.isEmpty() && !run.interrupted) tree.emptyText.text = lastRunEmptyText(status, report.teardownFailed, own)
+                if (attention.isEmpty() && !run.interrupted) {
+                    tree.emptyText.text = lastRunEmptyText(status, report.teardownFailed, own)
+                    emptyRow?.let {
+                        (it.userObject as RunRow).label = tree.emptyText.text
+                        model.nodeChanged(it)
+                    }
+                }
                 if (folded == null && report.thisRun != null && attention.isNotEmpty()) model.insertNodeInto(headline(report.thisRun), root, 0)
                 if (report.anyRows) {
                     for (node in root.depthFirstEnumeration().toList()) {

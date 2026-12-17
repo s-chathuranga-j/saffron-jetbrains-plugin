@@ -6,6 +6,7 @@ import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.project.Project
 import com.redhat.devtools.lsp4ij.LanguageServerEnablementSupport
 import com.redhat.devtools.lsp4ij.LanguageServerFactory
+import com.redhat.devtools.lsp4ij.client.features.LSPClientFeatures
 import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider
 
 /**
@@ -15,6 +16,9 @@ import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider
 class SaffronLanguageServerFactory : LanguageServerFactory, LanguageServerEnablementSupport {
     override fun createConnectionProvider(project: Project): StreamConnectionProvider =
         SaffronLanguageServer(project)
+
+    override fun createClientFeatures(): LSPClientFeatures =
+        LSPClientFeatures().setDiagnosticFeature(SaffronDiagnosticFeature())
 
     override fun isEnabled(project: Project): Boolean =
         !PropertiesComponent.getInstance(project).getBoolean(DISABLED_KEY, false) &&

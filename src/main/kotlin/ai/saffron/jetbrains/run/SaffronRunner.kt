@@ -19,6 +19,7 @@ import ai.saffron.jetbrains.ui.liveRuns
 import ai.saffron.jetbrains.ui.runText
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.ThrowableComputable
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.components.JBCheckBox
 import java.awt.GridLayout
 import java.nio.file.Path
@@ -41,9 +42,10 @@ object SaffronRunner {
         if (runs.isEmpty()) return true
         var answer = Messages.CANCEL
         app.invokeAndWait {
+            // The dialog draws HTML: an Outline run by its name has <words> in its command (found in review).
             answer = Messages.showOkCancelDialog(
                 c.project,
-                runs.joinToString("") { "Going now: ${runText(it)}.\n" } + "Runs at once share the app, its data, the recordings and the report, so each can fail on what the other changes.",
+                runs.joinToString("") { "Going now: ${StringUtil.escapeXmlEntities(runText(it))}.\n" } + "Runs at once share the app, its data, the recordings and the report, so each can fail on what the other changes.",
                 "A Run Is Going in This Project",
                 "Run Anyway",
                 "Cancel",

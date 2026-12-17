@@ -27,6 +27,20 @@ import ai.saffron.jetbrains.ui.SaffronProjectScan
 import ai.saffron.jetbrains.ui.projectFile
 import ai.saffron.jetbrains.ui.CI_MAX_DOWNLOAD_KEY
 import com.google.gson.Gson
+import com.intellij.codeInsight.daemon.impl.HighlightInfo
+import com.intellij.lang.annotation.Annotation
+import com.intellij.lang.annotation.Annotator
+import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.markup.EffectType
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.fixtures.CodeInsightTestUtil
+import com.redhat.devtools.lsp4ij.features.diagnostics.LSPDiagnosticsCollector
+import org.eclipse.lsp4j.Diagnostic
+import org.eclipse.lsp4j.DiagnosticSeverity
+import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.Range
+import java.awt.Color
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
@@ -99,6 +113,29 @@ class SaffronPluginTest : BasePlatformTestCase() {
         val definition = LanguageServersRegistry.getInstance().getServerDefinition("saffron")
         assertNotNull("saffron server definition missing", definition)
         assertEquals("Saffron Language Server", definition!!.displayName)
+    }
+
+    fun `test an accessibility mark is a dotted line, never a problem of the file, and any other hint is LSP4IJ's`() {
+        val feature = LanguageServersRegistry.getInstance().getServerDefinition("saffron")!!.createClientFeatures().diagnosticFeature
+        myFixture.configureByText("orders.saffron", "Feature: Orders\n  Scenario: Sees\n    When I open my orders\n")
+        fun draw(code: String?): HighlightInfo {
+            val at = Range(Position(2, 4), Position(2, 25))
+            val diagnostic = Diagnostic(at, "1 new issue\n- Button has no name: “<b>Pay</b>”", DiagnosticSeverity.Hint, "saffron").apply { code?.let { setCode(it) } }
+            // As LSP4IJ draws a file's diagnostics: the annotation, then the highlight it makes of it.
+            val annotation = CodeInsightTestUtil.testAnnotator(Annotator { element, holder -> if (element is PsiFile) feature.createAnnotation(diagnostic, myFixture.editor.document, emptyList(), holder) }, myFixture.file).single()
+            val convert = LSPDiagnosticsCollector::class.java.getDeclaredMethod("convertAnnotationToHighlightInfo", Annotation::class.java).apply { isAccessible = true }
+            return convert.invoke(null, annotation) as HighlightInfo
+        }
+        val mark = draw("accessibility")
+        assertEquals("When I open my orders", myFixture.file.text.substring(mark.startOffset, mark.endOffset))
+        assertEquals(HighlightSeverity.INFORMATION, mark.severity)
+        assertEquals("<html>1 new issue<br>- Button has no name: “&lt;b&gt;Pay&lt;/b&gt;”</html>", mark.toolTip)
+        for ((scheme, color) in listOf("Default" to 0x6A5CD6, "Darcula" to 0x8B7CF0)) {
+            val drawn = mark.getTextAttributes(null, EditorColorsManager.getInstance().getScheme(scheme))!!
+            assertEquals(scheme, EffectType.BOLD_DOTTED_LINE, drawn.effectType)
+            assertEquals(scheme, Color(color), drawn.effectColor)
+        }
+        assertEquals(HighlightSeverity.WEAK_WARNING, draw(null).severity)
     }
 
     fun `test the server launches saffron lsp in the project directory`() {
@@ -778,6 +815,14 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertEquals("Run interrupted: 4 scenario(s) did not run, and count as neither passed nor failed", ai.saffron.jetbrains.ui.lastRunEmptyText(stopped))
         assertEquals("Everything passed: 0 green in the last run", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = StatusLastRun(attention = emptyList()))))
         // A failed teardown after an all-green run (the runner exits 2) never reads as everything passed.
+        // With accessibility.failTests "never" a written check that did not hold fails no test, and is no plain pass.
+        fun checked(json: String) = Gson().fromJson("""{"totals":{"green":3},"attention":[],"accessibility":$json}""", StatusLastRun::class.java)
+        val unmet = checked("""{"new":1,"known":0,"person":1,"notMet":2,"scanned":12}""")
+        assertEquals("Every scenario passed, 2 accessibility checks not met: 3 green", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = unmet)))
+        assertEquals("1 new issue · 1 needs a person's review · 2 written checks not met", unmet.accessibility!!.text())
+        assertEquals("0 new issues · 4 known", checked("""{"new":0,"known":4,"person":0,"notMet":0,"scanned":12}""").accessibility!!.text())
+        assertEquals("0 new issues · 2 written checks did not run", checked("""{"new":0,"known":0,"person":0,"notMet":0,"notRun":2,"scanned":3}""").accessibility!!.text())
+        assertEquals("no page could be checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":0}""").accessibility!!.text())
         assertEquals("Teardown failed: the scenarios passed; check for processes or containers left running", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = StatusLastRun(attention = emptyList())), teardownFailed = true))
         assertEquals("Update saffron-ai to 0.7.2 or later, which lists failure screenshots", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = StatusLastRun(attention = null))))
         assertEquals("A", ai.saffron.jetbrains.ui.attentionLabel(webkit, matrix = false))
@@ -1324,7 +1369,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertTrue(held("""{"verified":false,"held":false}"""))
         assertTrue(held("""{"verified":true,"held":false,"failedRows":["2"]}"""))
         val notes = listOf(
-            "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "row not proved:",
+            "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "page not finished:", "sign-in not carried over:", "row not proved:",
             "write not finished:", "check changed the page:", "date not following the clock:", "data not followed:",
             "database check repaired after a schema change:", "database write added by the heal:",
         )
@@ -1333,13 +1378,14 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertTrue(note, held("""{"verified":true,"adaptations":["$note x"]}"""))
         }
         // The runner's own list, when its repo sits beside this one: a note it adds fails here until copied.
-        val cache = Path.of(System.getProperty("user.dir")).resolveSibling("Saffron").resolve("src/cache")
+        val cache = (System.getenv("SAFFRON_SRC")?.let { Path.of(it) } ?: Path.of(System.getProperty("user.dir")).resolveSibling("Saffron")).resolve("src/cache")
         if (Files.isRegularFile(cache.resolve("held.ts"))) {
             val constants = listOf("diff.ts", "contract.ts", "proposals.ts").flatMap { f ->
                 Regex("""export const (\w+) = "([^"]*)";""").findAll(Files.readString(cache.resolve(f))).map { it.groupValues[1] to it.groupValues[2] }.toList()
             }.toMap()
             val runner = Regex("""prefix: (\w+),""").findAll(Files.readString(cache.resolve("held.ts"))).map { constants.getValue(it.groupValues[1]) }.toList()
-            assertEquals(runner, ai.saffron.jetbrains.ui.HELD_NOTES)
+            // This copy may be ahead of a runner whose next version is not merged yet, never behind it.
+            assertEquals(runner, ai.saffron.jetbrains.ui.HELD_NOTES.filter { it in runner })
         }
     }
 
@@ -1353,10 +1399,10 @@ class SaffronPluginTest : BasePlatformTestCase() {
         val c = ai.saffron.jetbrains.run.SaffronRunner.prepare(project, "Saffron: accept all") { it.command = "accept"; it.extraArgs = extra }.configuration as ai.saffron.jetbrains.run.SaffronRunConfiguration
         assertEquals(listOf("accept", "--all", "--include-flagged", "insensitive-check,behavior-change"), ai.saffron.jetbrains.run.SaffronCommand.arguments(c))
         // The runner's own list (src/cache/held.ts `what:`), when its repo sits beside this one.
-        val held = Path.of(System.getProperty("user.dir")).resolveSibling("Saffron").resolve("src/cache/held.ts")
+        val held = (System.getenv("SAFFRON_SRC")?.let { Path.of(it) } ?: Path.of(System.getProperty("user.dir")).resolveSibling("Saffron")).resolve("src/cache/held.ts")
         if (Files.isRegularFile(held)) {
             val runner = Regex("""what: "([^"]*)"""").findAll(Files.readString(held)).map { it.groupValues[1].replace(' ', '-') }.filter { it != "database-check-repaired" }.toList()
-            assertEquals(runner, categories)
+            assertEquals(runner, categories.filter { it in runner })
         }
     }
 
@@ -1751,6 +1797,8 @@ class SaffronPluginTest : BasePlatformTestCase() {
             Files.writeString(dir.resolve("6.json"), runNote(live = liveRun))
             val run = ai.saffron.jetbrains.ui.liveRuns(base).single()
             assertTrue(ai.saffron.jetbrains.ui.runText(run), Regex("pid \\d+, started \\d\\d:\\d\\d: saffron run shop\\.saffron").matches(ai.saffron.jetbrains.ui.runText(run)))
+            // One of another day says which.
+            assertTrue(Regex("pid 0, started 1 Jan \\d\\d:\\d\\d: ").matches(ai.saffron.jetbrains.ui.runText(ai.saffron.jetbrains.ui.LiveNote(at = "2001-01-01T12:00:00Z"))))
             val live = run.live!!
             assertEquals("4 of 6 done · 1 failed · 1 pending review · 1 not run · 1 waiting for the agent · 2 AI calls, \$0.50", ai.saffron.jetbrains.ui.liveCounts(live))
             assertEquals(
@@ -1762,6 +1810,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals("Pay (example 2) · chromium", ai.saffron.jetbrains.ui.liveLabel(live.now[0], lanes))
             assertEquals("Pay (example 2) · iOS", ai.saffron.jetbrains.ui.liveLabel(live.now[0].copy(browser = "ios", platform = "ios"), lanes))
             assertEquals("getting ready", ai.saffron.jetbrains.ui.liveCounts(null))
+            assertEquals("2 of 3 done · 1 accessibility check not met", ai.saffron.jetbrains.ui.liveCounts(ai.saffron.jetbrains.ui.LiveRun(phase = "running", total = 3, passed = 2, checksNotMet = 1)))
         } finally {
             base.toFile().deleteRecursively()
         }

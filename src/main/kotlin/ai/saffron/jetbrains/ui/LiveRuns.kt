@@ -7,6 +7,7 @@ import java.net.UnknownHostException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -24,6 +25,8 @@ internal data class LiveRun(
     val pending: Int = 0,
     val failed: Int = 0,
     val notRun: Int = 0,
+    /** Written accessibility checks that did not hold and fail no test: their scenarios count as passed. */
+    val checksNotMet: Int = 0,
     val waiting: Int = 0,
     val aiCalls: Int = 0,
     val costUsd: Double = 0.0,
@@ -80,10 +83,14 @@ internal val hostName: String by lazy {
 }
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
 
 /** "pid 4321, started 10:32: saffron run checkout.saffron", as the runner names a run. */
-internal fun runText(run: LiveNote): String =
-    "pid ${run.pid}, started ${CLOCK.format(Instant.parse(run.at).atZone(ZoneId.systemDefault()))}: ${run.command.lineSequence().first()}"
+internal fun runText(run: LiveNote): String {
+    val at = Instant.parse(run.at).atZone(ZoneId.systemDefault())
+    val day = if (at.toLocalDate() == LocalDate.now()) "" else "${DAY.format(at)} "
+    return "pid ${run.pid}, started $day${CLOCK.format(at)}: ${run.command.lineSequence().first()}"
+}
 
 /** A run's counts so far, in the words VS Code's Last Run uses. */
 internal fun liveCounts(l: LiveRun?): String = if (l == null) "getting ready" else listOfNotNull(
@@ -92,6 +99,7 @@ internal fun liveCounts(l: LiveRun?): String = if (l == null) "getting ready" el
     "${l.failed} failed".takeIf { l.failed > 0 },
     "${l.pending} pending review".takeIf { l.pending > 0 },
     "${l.notRun} not run".takeIf { l.notRun > 0 },
+    notMetText(l.checksNotMet).takeIf { l.checksNotMet > 0 },
     "${l.waiting} waiting for the agent".takeIf { l.waiting > 0 },
     "${l.aiCalls} AI call${if (l.aiCalls == 1) "" else "s"}, $${String.format(Locale.ROOT, "%.2f", l.costUsd)}".takeIf { l.aiCalls > 0 },
 ).joinToString(" · ")
