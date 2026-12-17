@@ -150,7 +150,7 @@ internal fun includeFlaggedArgs(ticked: List<String>): String? =
 /** In words, the proposals `saffron accept --all` skips: the three kinds above, then every case in [HELD_NOTES] (not in its order; two phrases cover two notes each). */
 internal const val ACCEPT_ALL_SKIPS =
     "unverified, not checked, imported from CI, " +
-        "change what a step enters or drop a request or check it made (a requirement not kept), have a check that passes either way, a locator a later day will not find, failed a stability proof or another Examples row, a page that may not have finished loading, a fixture's sign-in that does not reach its scenarios, a date that does not follow the clock, a data value kept as written, a check recorded again looser than the one it replaced, a write cut off by the page moving on, a check that changed the page, a database check whose query was repaired after a schema change, or a database write that a heal or a new recording added"
+        "change what a step enters or drop a request or check it made (a requirement not kept), have a check that passes either way, a locator a later day will not find, failed a stability proof or another Examples row, a page that may not have finished loading, a date that does not follow the clock, a data value kept as written, a check recorded again looser than the one it replaced, a write cut off by the page moving on, a check that changed the page, a database check whose query was repaired after a schema change, or a database write that a heal or a new recording added"
 
 /** The Accept All tooltip in the Proposals tab and in the Files tab: the same list in both. */
 internal const val PROPOSALS_ACCEPT_ALL_TIP = "saffron accept --all (skips proposals that are $ACCEPT_ALL_SKIPS)"
@@ -328,13 +328,14 @@ class StatusLastRun(
     val accessibility: StatusAccessibility? = null,
 )
 
-/** [new] and [known] issues, those that need a [person], the written checks that did [notMet] and those that did [notRun], over [scanned] states of a page. */
-class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int = 0, val notMet: Int = 0, val notRun: Int = 0, val scanned: Int = 0) {
+/** [new] and [known] issues, those that need a [person], the written checks that did [notMet] and those that did [notRun], over [scanned] states of a page, with the states and parts nothing could look at [notChecked]. */
+class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int = 0, val notMet: Int = 0, val notRun: Int = 0, val scanned: Int = 0, val notChecked: Int = 0) {
     /** In the runner's words, as VS Code's Last Run says it. */
     fun text(): String = listOfNotNull(
         if (scanned == 0) "no page could be checked" else "$new new issue${if (new == 1) "" else "s"}",
         "$known known".takeIf { scanned > 0 && known > 0 },
         "$person need${if (person == 1) "s" else ""} a person's review".takeIf { scanned > 0 && person > 0 },
+        "$notChecked not checked".takeIf { scanned > 0 && notChecked > 0 },
         "$notMet written check${if (notMet == 1) "" else "s"} not met".takeIf { notMet > 0 },
         "$notRun written check${if (notRun == 1) "" else "s"} did not run".takeIf { notRun > 0 },
     ).joinToString(" · ")
@@ -343,7 +344,8 @@ class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int 
 /** A written accessibility check that did not hold where accessibility.failTests is "never": its scenario passes, and no view calls that a plain pass. */
 internal fun notMetText(n: Int): String = "$n accessibility check${if (n == 1) "" else "s"} not met"
 
-class StatusCombined(val earlierRows: Int = 0, val counts: String = "")
+/** [checksNotMet]: the written accessibility checks this run's own rows did not meet, where [StatusAccessibility.notMet] counts every row's; null where it checked none. */
+class StatusCombined(val earlierRows: Int = 0, val counts: String = "", val checksNotMet: Int? = null)
 
 /** [passRate]: the runner's, where a heal whose proof failed does not pass; null from a runner before 0.9.8. */
 class StatusHistoryRun(val startedAt: String = "", val green: Int = 0, val yellow: Int = 0, val red: Int = 0, val passRate: Int? = null, val aiCalls: Int = 0, val costUsd: Double? = null)

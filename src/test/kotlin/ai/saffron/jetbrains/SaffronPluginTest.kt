@@ -822,6 +822,11 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertEquals("1 new issue · 1 needs a person's review · 2 written checks not met", unmet.accessibility!!.text())
         assertEquals("0 new issues · 4 known", checked("""{"new":0,"known":4,"person":0,"notMet":0,"scanned":12}""").accessibility!!.text())
         assertEquals("0 new issues · 2 written checks did not run", checked("""{"new":0,"known":0,"person":0,"notMet":0,"notRun":2,"scanned":3}""").accessibility!!.text())
+        assertEquals("0 new issues · 3 not checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"notChecked":3}""").accessibility!!.text())
+        // A run of one scenario, beside an earlier run's check that did not hold: not this run's (found in review).
+        fun beside(own: Int) = Gson().fromJson("""{"counts":"1 passed","combined":{"earlierRows":2,"counts":"3 passed","checksNotMet":$own},"attention":[],"accessibility":{"notMet":2,"scanned":3}}""", StatusLastRun::class.java)
+        assertEquals("Everything passed: 1 passed in this run, 2 more in the report from earlier runs", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = beside(0))))
+        assertEquals("Every scenario passed, 1 accessibility check not met: 1 passed in this run, 2 more in the report from earlier runs", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = beside(1))))
         assertEquals("no page could be checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":0}""").accessibility!!.text())
         assertEquals("Teardown failed: the scenarios passed; check for processes or containers left running", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = StatusLastRun(attention = emptyList())), teardownFailed = true))
         assertEquals("Update saffron-ai to 0.7.2 or later, which lists failure screenshots", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = StatusLastRun(attention = null))))
@@ -2549,8 +2554,18 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals(listOf("From the run of 2026-11-19 08:30 UTC: kept from an earlier run, this run did not run this scenario."), lines.linesFor(old))
             assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
                 SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
-            // A Ctrl-C that stopped the named run is said under invocation (the runner's notRunOf), so the suite's rows stay.
             val report = root.resolve(".saffron/reports/latest.json")
+            // A written accessibility check that did not hold is beside the passes here too, and this run's alone (found in review).
+            val whole = Files.readString(report)
+            fun unmet(vararg of: String) = Files.writeString(report, whole.replaceFirst("{", """{"accessibility":{"checksNotMet":[${of.joinToString(",") { """{"feature":"f.saffron","scenario":"$it","step":0,"why":"issues"}""" }}]},"""))
+            unmet("Older", "New")
+            assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $0.00 · 1 accessibility check not met · this run; 2 more in the report from earlier runs",
+                SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
+            unmet("Older")
+            assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
+                SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
+            Files.writeString(report, whole)
+            // A Ctrl-C that stopped the named run is said under invocation (the runner's notRunOf), so the suite's rows stay.
             Files.writeString(report, Files.readString(report).replace(""""invocation":{"scenarios":1,""", """"invocation":{"interrupted":true,"notRun":3,"scenarios":1,"""))
             assertEquals("Run interrupted (3 not run): 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
                 SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))

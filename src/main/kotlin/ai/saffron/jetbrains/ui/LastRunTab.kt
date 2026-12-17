@@ -41,6 +41,9 @@ internal class Shown<T>(val file: T? = null, val problem: String? = null)
 /** What the tab says when it lists no scenario. An interrupted run never reads as everything passed. */
 internal fun lastRunEmptyText(status: ProjectStatus?, teardownFailed: Boolean = false, thisRun: ThisRun? = status?.lastRun?.let(::thisRun)): String {
     val run = status?.lastRun
+    // This run's own, where its report keeps rows of earlier runs too: they are not what this run is said to have passed.
+    val unmet = run?.combined?.checksNotMet ?: run?.accessibility?.notMet ?: 0
+    val earlier = thisRun?.let { " in this run, ${it.earlierRows} more in the report from earlier runs" }.orEmpty()
     return when {
         status == null -> "Loading…"
         run == null -> "No run yet"
@@ -50,8 +53,8 @@ internal fun lastRunEmptyText(status: ProjectStatus?, teardownFailed: Boolean = 
         // The runner exits 2 for it (VS Code's words).
         teardownFailed -> "Teardown failed: the scenarios passed; check for processes or containers left running"
         // A run of named scenarios folded into the earlier report: its own counts, the kept rows apart.
-        (run.accessibility?.notMet ?: 0) > 0 -> "Every scenario passed, ${notMetText(run.accessibility!!.notMet)}: ${thisRun?.counts ?: "${run.totals.green} green"}"
-        thisRun != null -> "Everything passed: ${thisRun.counts} in this run, ${thisRun.earlierRows} more in the report from earlier runs"
+        unmet > 0 -> "Every scenario passed, ${notMetText(unmet)}: ${thisRun?.counts ?: "${run.totals.green} green"}$earlier"
+        thisRun != null -> "Everything passed: ${thisRun.counts}$earlier"
         else -> "Everything passed: ${run.totals.green} green in the last run"
     }
 }

@@ -10,7 +10,6 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.content.ContentFactory
@@ -56,14 +55,7 @@ internal const val TOOL_WINDOW_ID = "Saffron"
 internal fun ensureToolWindow(project: Project) {
     val manager = ToolWindowManager.getInstance(project)
     if (project.isDisposed || manager.getToolWindow(TOOL_WINDOW_ID) != null) return
-    manager.registerToolWindow(TOOL_WINDOW_ID) {
-        anchor = ToolWindowAnchor.RIGHT
-        icon = ai.saffron.jetbrains.SaffronIcons.TOOL_WINDOW
-        stripeTitle = java.util.function.Supplier { TOOL_WINDOW_ID }
-        contentFactory = SaffronToolWindowFactory()
-        // As plugin.xml declares it: the tabs are the tool window's, not closable.
-        canCloseContent = false
-    }
+    ToolWindows.register(manager, TOOL_WINDOW_ID, ai.saffron.jetbrains.SaffronIcons.TOOL_WINDOW, SaffronToolWindowFactory())
 }
 
 /** Which Saffron project the tabs show, when the IDE root holds several. Hidden when there is one. */

@@ -55,12 +55,14 @@ data class LastRun(
     val unpricedSessions: Int = 0,
     /** Sessions stopped before their final usage: the token counts are a floor; 0 when absent. */
     val tokensIncompleteSessions: Int = 0,
+    /** Written accessibility checks of this run that did not hold (accessibility.failTests "never"): beside the passes wherever they are counted. */
+    val checksNotMet: Int = 0,
 ) {
     /** The panel's line: an interrupted run never reads as a finished one. */
     fun summary(ago: String): String {
         val cost = (costUsd?.let { "$" + "%.2f".format(it) } ?: "cost not reported") + costNotes(costUsd != null, unpricedSessions, tokensIncompleteSessions)
         val stopped = if (interrupted) "Run interrupted (${notRun ?: "some"} not run): " else "Last run: "
-        return "$stopped$green passed · $yellow pending review · ${failedCount(red, blocked)} · $cost$ago" + (if (teardownFailed) " · teardown failed" else "") +
+        return "$stopped$green passed · $yellow pending review · ${failedCount(red, blocked)} · $cost$ago" + (if (checksNotMet > 0) " · ${notMetText(checksNotMet)}" else "") + (if (teardownFailed) " · teardown failed" else "") +
             if (earlierRows > 0) " · this run; $earlierRows more in the report from earlier runs" else ""
     }
 }
@@ -386,6 +388,8 @@ object SaffronProjectScan {
                 .firstOrNull { it.get("interrupted")?.takeIf { f -> f.isJsonPrimitive }?.asBoolean == true }
             val t = if (earlier > 0) invocation!! else root.getAsJsonObject("totals")
             val rows = if (earlier > 0) fresh else scenarios
+            fun test(o: JsonObject) = listOf("feature", "scenario", "browser").map { k -> o.get(k)?.takeIf { it.isJsonPrimitive }?.asString }
+            val ran = rows.map(::test).toSet()
             LastRun(
                 green = t.get("green").asInt,
                 yellow = t.get("yellow").asInt,
@@ -399,6 +403,8 @@ object SaffronProjectScan {
                 blocked = rows.count { it.get("status")?.asString == "red" && it.get("blocked")?.isJsonPrimitive == true },
                 earlierRows = earlier,
                 unpricedSessions = t.get("unpricedSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,
+                checksNotMet = root.get("accessibility")?.takeIf { it.isJsonObject }?.asJsonObject?.get("checksNotMet")?.takeIf { it.isJsonArray }?.asJsonArray
+                    ?.count { it.isJsonObject && test(it.asJsonObject) in ran } ?: 0,
                 tokensIncompleteSessions = t.get("tokensIncompleteSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,
             )
         }.getOrNull()
