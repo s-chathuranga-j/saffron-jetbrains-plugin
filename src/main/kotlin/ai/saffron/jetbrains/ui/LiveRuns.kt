@@ -7,6 +7,7 @@ import java.net.UnknownHostException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -69,21 +70,26 @@ private fun going(note: LiveNote): Boolean {
     return (started == null || started.isBefore(at.plusSeconds(60))) && note.host.equals(hostName, ignoreCase = true)
 }
 
-/** This machine's name as Node's os.hostname() gives it: a container sharing the project's folder has processes of its own. */
-internal val hostName: String by lazy {
-    try {
+/**
+ * This machine's name as Node's os.hostname() gives it: a container sharing the project's folder has processes of its own.
+ * Read each time: a Mac takes another name as its network changes, and no run was shown from then on (found in review).
+ */
+internal val hostName: String
+    get() = try {
         InetAddress.getLocalHost().hostName
     } catch (e: UnknownHostException) {
         // "<name>: nodename nor servname provided"
         e.message.orEmpty().substringBefore(":")
     }
-}
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+private val DAY_CLOCK = DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.UK)
 
-/** "pid 4321, started 10:32: saffron run checkout.saffron", as the runner names a run. */
-internal fun runText(run: LiveNote): String =
-    "pid ${run.pid}, started ${CLOCK.format(Instant.parse(run.at).atZone(ZoneId.systemDefault()))}: ${run.command.lineSequence().first()}"
+/** "pid 4321, started 10:32: saffron run checkout.saffron", with the day when that is not today, as the runner names a run. */
+internal fun runText(run: LiveNote): String {
+    val at = Instant.parse(run.at).atZone(ZoneId.systemDefault())
+    return "pid ${run.pid}, started ${(if (at.toLocalDate() == LocalDate.now()) CLOCK else DAY_CLOCK).format(at)}: ${run.command.lineSequence().first()}"
+}
 
 /** A run's counts so far, in the words VS Code's Last Run uses. */
 internal fun liveCounts(l: LiveRun?): String = if (l == null) "getting ready" else listOfNotNull(

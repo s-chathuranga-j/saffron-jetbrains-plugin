@@ -422,8 +422,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         tree.emptyText.text = "Loading…"
         object : DoubleClickListener() {
             override fun onDoubleClick(event: MouseEvent): Boolean {
-                val row = ((liveTree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? RunRow)?.live ?: return false
-                return openScenario(features, row.feature, row.name ?: row.scenario)
+                selectedLive() ?: return false
+                return openScenario()
             }
         }.installOn(liveTree)
         object : DoubleClickListener() {
@@ -435,7 +435,12 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
             }
         }.installOn(tree)
         // A message about one row must not sit above another.
-        tree.addTreeSelectionListener { clearNote() }
+        tree.addTreeSelectionListener {
+            clearNote()
+            if (tree.selectionCount > 0) liveTree.clearSelection()
+        }
+        // One row of the two trees: the buttons above act on it, and acted on the other tree's (found in review).
+        liveTree.addTreeSelectionListener { if (liveTree.selectionCount > 0) tree.clearSelection() }
         setContent(JPanel(BorderLayout()).apply {
             add(note, BorderLayout.NORTH)
             add(split.apply { secondComponent = JBScrollPane(tree) }, BorderLayout.CENTER)
@@ -448,7 +453,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     private fun follow() {
         liveAlarm.addRequest({
             if (isShowing) readLive()
-            follow()
+            // The tab may have closed while this read the disk.
+            if (!alive.isDisposed) follow()
         }, LIVE_EVERY_MS)
     }
 
@@ -461,11 +467,19 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
 
     private fun showLive(runs: List<LiveNote>) {
         if (runs == liveShown) return
-        // The last one ended: its results are the last run's now.
-        if (runs.isEmpty()) refreshStatus()
+        // The last one ended: its results are the last run's now, and what the one before it left is not shown as them.
+        if (runs.isEmpty()) {
+            root.removeAllChildren()
+            model.reload()
+            tree.emptyText.text = "Loading the results…"
+            refreshStatus()
+        }
         liveShown = runs
         val was = TreeState.createOn(liveTree, liveRoot)
         val opened = liveRoot.childCount
+        fun headers() = liveRoot.children().toList().map { it as DefaultMutableTreeNode }
+        // Closed by hand: one read before its first scenario started has no rows, and was never open (found in review).
+        val closed = headers().indices.filter { i -> headers()[i].let { it.childCount > 0 && liveTree.isCollapsed(TreePath(it.path)) } }
         liveRoot.removeAllChildren()
         for (run in runs) {
             val header = DefaultMutableTreeNode(RunRow("Running now", liveCounts(run.live), AnimatedIcon.Default.INSTANCE, tooltipHtml(runText(run), "Progress only: the results of record are the report the run writes at its end.")))
@@ -483,7 +497,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         }
         liveModel.reload()
         // One closed or selected stays so from one reading to the next.
-        if (opened == runs.size) was.applyTo(liveTree, liveRoot) else TreeUtil.expandAll(liveTree)
+        if (opened == runs.size) was.applyTo(liveTree, liveRoot)
+        headers().forEachIndexed { i, header -> if (opened != runs.size || i !in closed) liveTree.expandPath(TreePath(header.path)) }
         split.firstComponent = if (runs.isEmpty()) null else split.firstComponent ?: JBScrollPane(liveTree)
     }
 
@@ -580,6 +595,10 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
             "A run of named scenarios keeps the earlier report's other rows; those marked \"from an earlier run\" are not this run's."),
     )
 
+    /** The row selected of a run that goes on. */
+    private fun selectedLive(): LiveRow? =
+        ((liveTree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? RunRow)?.live
+
     private fun selected(): StatusAttention? =
         ((tree.lastSelectedPathComponent as? DefaultMutableTreeNode)?.userObject as? RunRow)?.attention
 
@@ -589,6 +608,10 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
      * scenario of the run, or says how to keep traces when it kept none.
      */
     private fun openReplay(): Boolean {
+        if (selectedLive() != null) {
+            note.text = "This run is still going: its replays come with its results."
+            return false
+        }
         val a = selected()
         if (a != null && !hasReplay(a.evidence)) {
             // An older runner has no trace setting, so following the second
@@ -663,6 +686,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     }
 
     private fun openScenario(): Boolean {
+        selectedLive()?.let { return openScenario(features, it.feature, it.name ?: it.scenario) }
         val a = selected() ?: return false
         clearNote()
         return openScenario(features, a.feature, a.baseScenario)

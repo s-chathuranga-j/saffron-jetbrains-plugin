@@ -34,6 +34,8 @@ object SaffronRunner {
      * ponytail: a run says it goes once Node has started, so a second click in that half second is not asked about.
      */
     fun mayRunBeside(c: SaffronRunConfiguration): Boolean {
+        // A plan runs nothing.
+        if (Regex("(^|\\s)--plan(\\s|$)").containsMatchIn(c.extraArgs)) return true
         val root = Path.of(c.resolvedWorkingDirectory ?: return true)
         val app = ApplicationManager.getApplication()
         // Launches come on the UI thread: the notes and this machine's name are read off it.

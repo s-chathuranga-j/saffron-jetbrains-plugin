@@ -1285,6 +1285,11 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             val environment = com.intellij.execution.runners.ExecutionEnvironmentBuilder.create(project, executor, c).build()
             assertThrows(com.intellij.execution.RunCanceledByUserException::class.java, ThrowableRunnable<Throwable> { c.getState(executor, environment).execute(executor, environment.runner) })
             assertSize(2, asked)
+            // A plan runs nothing beside it.
+            c.extraArgs = "--plan --json"
+            assertTrue(SaffronRunner.mayRunBeside(c))
+            c.extraArgs = ""
+            assertSize(2, asked)
             answer = Messages.OK
             assertTrue(SaffronRunner.mayRunBeside(c))
         } finally {
