@@ -1369,7 +1369,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertTrue(held("""{"verified":false,"held":false}"""))
         assertTrue(held("""{"verified":true,"held":false,"failedRows":["2"]}"""))
         val notes = listOf(
-            "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "page not finished:", "sign-in not carried over:", "row not proved:",
+            "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "page not finished:", "row not proved:",
             "write not finished:", "check changed the page:", "date not following the clock:", "data not followed:",
             "database check repaired after a schema change:", "database write added by the heal:",
         )

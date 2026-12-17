@@ -131,7 +131,7 @@ class StatusProposal(
 
 /** The runner's HELD_FOR_REVIEW note prefixes (src/cache/held.ts). */
 internal val HELD_NOTES = listOf(
-    "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "page not finished:", "sign-in not carried over:", "row not proved:",
+    "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "page not finished:", "row not proved:",
     "write not finished:", "check changed the page:", "date not following the clock:", "data not followed:",
     "database check repaired after a schema change:", "database write added by the heal:",
 )
