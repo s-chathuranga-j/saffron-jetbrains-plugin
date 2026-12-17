@@ -1057,7 +1057,8 @@ class SaffronPluginTest : BasePlatformTestCase() {
             val tab = ProposalsTab(project, testRootDisposable)
             @Suppress("UNCHECKED_CAST")
             val list = UIUtil.findComponentOfType(tab, CheckBoxList::class.java) as CheckBoxList<StatusProposal>
-            PlatformTestUtil.waitWithEventsDispatching("the proposal never listed", { list.itemsCount == 1 }, 60)
+            // This one: the status an earlier test left is listed first, and may hold one proposal too.
+            PlatformTestUtil.waitWithEventsDispatching("the proposal never listed", { list.itemsCount == 1 && list.getItemAt(0)!!.stepSets == listOf("Log in") }, 60)
             list.setItemSelected(list.getItemAt(0), true)
             press(tab, "Accept a StepSet's Steps")
             PlatformTestUtil.waitWithEventsDispatching("the StepSet was never sent", { Files.exists(log) }, 60)
@@ -1797,8 +1798,8 @@ class SaffronPluginTest : BasePlatformTestCase() {
             Files.writeString(dir.resolve("6.json"), runNote(live = liveRun))
             val run = ai.saffron.jetbrains.ui.liveRuns(base).single()
             assertTrue(ai.saffron.jetbrains.ui.runText(run), Regex("pid \\d+, started \\d\\d:\\d\\d: saffron run shop\\.saffron").matches(ai.saffron.jetbrains.ui.runText(run)))
-            // One of another day says which.
-            assertTrue(Regex("pid 0, started 1 Jan \\d\\d:\\d\\d: ").matches(ai.saffron.jetbrains.ui.runText(ai.saffron.jetbrains.ui.LiveNote(at = "2001-01-01T12:00:00Z"))))
+            val earlier = ai.saffron.jetbrains.ui.runText(run.copy(at = "2026-01-05T12:32:00Z"))
+            assertTrue(earlier, Regex("pid \\d+, started [456] Jan \\d\\d:\\d\\d: saffron run shop\\.saffron").matches(earlier))
             val live = run.live!!
             assertEquals("4 of 6 done · 1 failed · 1 pending review · 1 not run · 1 waiting for the agent · 2 AI calls, \$0.50", ai.saffron.jetbrains.ui.liveCounts(live))
             assertEquals(
@@ -1828,7 +1829,8 @@ class SaffronPluginTest : BasePlatformTestCase() {
         val note = base.resolve(".saffron/reports/running/${ProcessHandle.current().pid()}.json")
         try {
             Files.createDirectories(note.parent)
-            standInCases(base, """  *) echo x >> calls; echo '{"packageInstalled":true,"lastRun":{"totals":{"scenarios":1,"red":1},"attention":[{"feature":"features/a.saffron","scenario":"Before","baseScenario":"Before","status":"red","evidence":[]}]}}' ;;""")
+            for (f in listOf("a", "shop")) Files.writeString(Files.createDirectories(base.resolve("features")).resolve("$f.saffron"), "Feature: F\n")
+            standInCases(base, """  *) sleep 0.5; echo x >> calls; echo '{"packageInstalled":true,"lastRun":{"totals":{"scenarios":1,"red":1},"attention":[{"feature":"features/a.saffron","scenario":"Before","baseScenario":"Before","status":"red","evidence":[]}]}}' ;;""")
             val tab = LastRunTab(project, testRootDisposable)
             fun tree(name: String) = UIUtil.findComponentsOfType(tab, Tree::class.java).singleOrNull { it.accessibleContext.accessibleName == name }
             fun rows(name: String) = tree(name)?.let { (it.model.root as DefaultMutableTreeNode).preorderEnumeration().toList().drop(1).map { n -> n.toString() } }
@@ -1836,12 +1838,29 @@ class SaffronPluginTest : BasePlatformTestCase() {
             PlatformTestUtil.waitWithEventsDispatching("the status never loaded", { rows("Last run results") == listOf("Failed", "Before") }, 60)
             assertNull(rows("Runs going now"))
             val before = calls()
+            // Read first while it gets ready, with no row: the rows that come then are shown, not under a closed one (found in review).
+            Files.writeString(note, runNote())
+            tab.readLive()
+            PlatformTestUtil.waitWithEventsDispatching("the run getting ready never showed", { rows("Runs going now") == listOf("Running now") }, 10)
             Files.writeString(note, runNote(live = liveRun))
             tab.readLive()
             PlatformTestUtil.waitWithEventsDispatching("the run never showed", { rows("Runs going now") == listOf("Running now", "Sign in", "Search", "Add", "Pay (example 2)", "Refund") }, 10)
             assertEquals(listOf("Failed", "Before"), rows("Last run results"))
-            // Closed by hand, it stays closed at the next reading.
+            // The toolbar acts on the row selected last, of either tree (found in review): it opened the other tree's.
             val live = tree("Runs going now")!!
+            assertEquals(6, live.rowCount)
+            val ended = tree("Last run results")!!
+            fun opened() = FileEditorManager.getInstance(project).openFiles.map { it.name }
+            ended.setSelectionRow(1)
+            live.setSelectionRow(1)
+            assertEquals(0, ended.selectionCount)
+            press(tab, "Open Scenario")
+            PlatformTestUtil.waitWithEventsDispatching("the live row's scenario never opened", { opened() == listOf("shop.saffron") }, 30)
+            ended.setSelectionRow(1)
+            assertEquals(0, live.selectionCount)
+            press(tab, "Open Scenario")
+            PlatformTestUtil.waitWithEventsDispatching("the last run's scenario never opened", { "a.saffron" in opened() }, 30)
+            // Closed by hand, it stays closed at the next reading.
             live.collapseRow(0)
             Files.writeString(note, runNote(live = liveRun.replace("\"passed\":1", "\"passed\":2")))
             tab.readLive()
@@ -1849,8 +1868,13 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals(before, calls())
             Files.delete(note)
             tab.readLive()
-            PlatformTestUtil.waitWithEventsDispatching("the ended run's results were not loaded", { rows("Runs going now") == null && calls() > before }, 60)
+            // Until its results are read, the run before it is not shown as them.
+            PlatformTestUtil.waitWithEventsDispatching("the run never ended", { rows("Runs going now") == null }, 10)
+            assertEquals(emptyList<String>(), rows("Last run results"))
+            PlatformTestUtil.waitWithEventsDispatching("the ended run's results were not loaded", { calls() > before && rows("Last run results") == listOf("Failed", "Before") }, 60)
         } finally {
+            FileEditorManager.getInstance(project).let { m -> m.openFiles.forEach(m::closeFile) }
+            base.resolve("features").toFile().deleteRecursively()
             base.resolve("node_modules").toFile().deleteRecursively()
             base.resolve(".saffron").toFile().deleteRecursively()
             base.resolve("calls").toFile().delete()
