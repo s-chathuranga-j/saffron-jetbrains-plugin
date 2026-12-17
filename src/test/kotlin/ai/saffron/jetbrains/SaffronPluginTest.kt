@@ -822,6 +822,8 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertEquals("1 new issue · 1 needs a person's review · 2 written checks not met", unmet.accessibility!!.text())
         assertEquals("0 new issues · 4 known", checked("""{"new":0,"known":4,"person":0,"notMet":0,"scanned":12}""").accessibility!!.text())
         assertEquals("0 new issues · 2 written checks did not run", checked("""{"new":0,"known":0,"person":0,"notMet":0,"notRun":2,"scanned":3}""").accessibility!!.text())
+        // Ran without the scan beside others that had it: saffron a11y --check is no pass over them (found in review).
+        assertEquals("0 new issues · 1 scenario not checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"unchecked":1}""").accessibility!!.text())
         assertEquals("0 new issues · 3 not checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"notChecked":3}""").accessibility!!.text())
         // A run of one scenario, beside an earlier run's check that did not hold: not this run's (found in review).
         fun beside(own: Int) = Gson().fromJson("""{"counts":"1 passed","combined":{"earlierRows":2,"counts":"3 passed","checksNotMet":$own},"attention":[],"accessibility":{"notMet":2,"scanned":3}}""", StatusLastRun::class.java)

@@ -556,7 +556,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         var emptyRow: DefaultMutableTreeNode? = null
         run?.accessibility?.let { a ->
             if (root.childCount == 0) emptyRow = DefaultMutableTreeNode(RunRow(tree.emptyText.text, "", AllIcons.General.Information)).also { root.add(it) }
-            val told = a.new > 0 || a.notMet > 0 || a.notRun > 0 || a.scanned == 0
+            val told = a.new > 0 || a.notMet > 0 || a.notRun > 0 || a.unchecked > 0 || a.scanned == 0
             root.add(DefaultMutableTreeNode(RunRow("Accessibility", a.text(), if (told) AllIcons.General.Warning else AllIcons.General.Information,
                 "Open Report shows each problem in its Accessibility view: where it is and how to fix it.")))
         }

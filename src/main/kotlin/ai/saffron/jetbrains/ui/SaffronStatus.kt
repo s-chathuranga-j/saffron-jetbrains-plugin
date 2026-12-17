@@ -328,8 +328,8 @@ class StatusLastRun(
     val accessibility: StatusAccessibility? = null,
 )
 
-/** [new] and [known] issues, those that need a [person], the written checks that did [notMet] and those that did [notRun], over [scanned] states of a page, with the states and parts nothing could look at [notChecked]. */
-class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int = 0, val notMet: Int = 0, val notRun: Int = 0, val scanned: Int = 0, val notChecked: Int = 0) {
+/** [new] and [known] issues, those that need a [person], the written checks that did [notMet] and those that did [notRun], over [scanned] states of a page, with the states and parts nothing could look at [notChecked] and the scenarios that ran without the scan [unchecked]. */
+class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int = 0, val notMet: Int = 0, val notRun: Int = 0, val scanned: Int = 0, val notChecked: Int = 0, val unchecked: Int = 0) {
     /** In the runner's words, as VS Code's Last Run says it. */
     fun text(): String = listOfNotNull(
         if (scanned == 0) "no page could be checked" else "$new new issue${if (new == 1) "" else "s"}",
@@ -338,6 +338,7 @@ class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int 
         "$notChecked not checked".takeIf { scanned > 0 && notChecked > 0 },
         "$notMet written check${if (notMet == 1) "" else "s"} not met".takeIf { notMet > 0 },
         "$notRun written check${if (notRun == 1) "" else "s"} did not run".takeIf { notRun > 0 },
+        "$unchecked scenario${if (unchecked == 1) "" else "s"} not checked".takeIf { unchecked > 0 },
     ).joinToString(" · ")
 }
 
