@@ -384,8 +384,16 @@ internal fun fileLabel(f: SaffronFile, broken: Boolean, unreadable: List<StatusS
     return "$label, ${if (one) "a recording cannot be read" else "${unreadable.size} recordings cannot be read"} ($which). " +
         "The next run fails ${if (one) "it" else "them"}: " +
         // A newer saffron-ai wrote them: recording them again with this one would lose what that one keeps (found in review).
-        if (unreadable.all { it.cacheProblem?.startsWith("is schema version") == true }) "update saffron-ai (npm i -D saffron-ai@latest), as a newer release wrote ${if (one) "it" else "them"}."
-        else "fix the file, or re-record with saffron run --rerecord."
+        // Said apart where only some are, and after a platform's name ("on ios: is schema version 30", found in review 2026-12-18).
+        run {
+            val newer = unreadable.count { it.cacheProblem?.contains("is schema version") == true }
+            val update = "update saffron-ai (npm i -D saffron-ai@latest)"
+            when (newer) {
+                unreadable.size -> "$update, as a newer release wrote ${if (one) "it" else "them"}."
+                0 -> "fix the file, or re-record with saffron run --rerecord."
+                else -> "fix the file, or re-record with saffron run --rerecord, and $update for the $newer a newer release wrote."
+            }
+        }
 }
 
 /**

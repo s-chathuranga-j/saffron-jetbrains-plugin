@@ -557,6 +557,10 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             "features/login.saffron   2 scenarios, a recording cannot be read (\"Login errors\": is schema version 29; this saffron-ai reads versions 1 to 28. Update saffron-ai to the release that wrote it). The next run fails it: update saffron-ai (npm i -D saffron-ai@latest), as a newer release wrote it.",
             ai.saffron.jetbrains.ui.fileLabel(ai.saffron.jetbrains.ui.SaffronFile("features/login.saffron", 2, 0), false, newer),
         )
+        // After a platform's name, and beside a broken one: each is told its own way out (found in review 2026-12-18).
+        val onIos = newer.map { com.google.gson.Gson().fromJson("""{"name":"Login on iOS","cacheState":"invalid","cacheProblem":"on ios: is schema version 29; this saffron-ai reads versions 1 to 28. Update saffron-ai to the release that wrote it"}""", it.javaClass) }
+        assertTrue(ai.saffron.jetbrains.ui.fileLabel(ai.saffron.jetbrains.ui.SaffronFile("features/login.saffron", 2, 0), false, onIos).endsWith("The next run fails it: update saffron-ai (npm i -D saffron-ai@latest), as a newer release wrote it."))
+        assertTrue(ai.saffron.jetbrains.ui.fileLabel(ai.saffron.jetbrains.ui.SaffronFile("features/login.saffron", 2, 0), false, unreadable + onIos).endsWith("The next run fails them: fix the file, or re-record with saffron run --rerecord, and update saffron-ai (npm i -D saffron-ai@latest) for the 1 a newer release wrote."))
     }
 
     fun `test a Run lens works while the IDE indexes`() {
