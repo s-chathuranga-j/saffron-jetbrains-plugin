@@ -335,10 +335,10 @@ class StatusAccessibility(val new: Int = 0, val known: Int = 0, val person: Int 
         if (scanned == 0) "no page could be checked" else "$new new issue${if (new == 1) "" else "s"}",
         "$known known".takeIf { scanned > 0 && known > 0 },
         "$person need${if (person == 1) "s" else ""} a person's review".takeIf { scanned > 0 && person > 0 },
-        "$notChecked not checked".takeIf { scanned > 0 && notChecked > 0 },
-        "$notMet written check${if (notMet == 1) "" else "s"} not met".takeIf { notMet > 0 },
+        "$notChecked page state${if (notChecked == 1) "" else "s"} or part${if (notChecked == 1) "" else "s"} not checked".takeIf { scanned > 0 && notChecked > 0 },
+        "$notMet written check${if (notMet == 1) "" else "s"} did not hold".takeIf { notMet > 0 },
         "$notRun written check${if (notRun == 1) "" else "s"} did not run".takeIf { notRun > 0 },
-        "$unchecked scenario${if (unchecked == 1) "" else "s"} not checked".takeIf { unchecked > 0 },
+        "$unchecked scenario${if (unchecked == 1) "" else "s"} ran without the scan or with other settings".takeIf { unchecked > 0 },
     ).joinToString(" · ")
 }
 

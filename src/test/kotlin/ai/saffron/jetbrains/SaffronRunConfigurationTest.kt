@@ -551,6 +551,12 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             "features/login.saffron   2 scenarios, a recording cannot be read (\"Login errors\": steps[0].actions: expected an array). The next run fails it: fix the file, or re-record with saffron run --rerecord.",
             ai.saffron.jetbrains.ui.fileLabel(ai.saffron.jetbrains.ui.SaffronFile("features/login.saffron", 2, 0), false, unreadable),
         )
+        // One a newer saffron-ai wrote: recording it again with this one would lose what that one keeps (found in review).
+        val newer = unreadable.map { com.google.gson.Gson().fromJson("""{"name":"${it.name}","cacheState":"invalid","cacheProblem":"is schema version 29; this saffron-ai reads versions 1 to 28. Update saffron-ai to the release that wrote it"}""", it.javaClass) }
+        assertEquals(
+            "features/login.saffron   2 scenarios, a recording cannot be read (\"Login errors\": is schema version 29; this saffron-ai reads versions 1 to 28. Update saffron-ai to the release that wrote it). The next run fails it: update saffron-ai (npm i -D saffron-ai@latest), as a newer release wrote it.",
+            ai.saffron.jetbrains.ui.fileLabel(ai.saffron.jetbrains.ui.SaffronFile("features/login.saffron", 2, 0), false, newer),
+        )
     }
 
     fun `test a Run lens works while the IDE indexes`() {

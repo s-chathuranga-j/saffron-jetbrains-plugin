@@ -389,7 +389,12 @@ object SaffronProjectScan {
             val t = if (earlier > 0) invocation!! else root.getAsJsonObject("totals")
             val rows = if (earlier > 0) fresh else scenarios
             fun test(o: JsonObject) = listOf("feature", "scenario", "browser").map { k -> o.get(k)?.takeIf { it.isJsonPrimitive }?.asString }
-            val ran = rows.map(::test).toSet()
+            // Those whose step passed, as the runner's own count: one that failed its step is a failed scenario already (found in review).
+            val passed = rows.flatMap { r ->
+                r.get("steps")?.takeIf { it.isJsonArray }?.asJsonArray?.mapIndexedNotNull { i, s ->
+                    if (s.isJsonObject && s.asJsonObject.get("status")?.takeIf { it.isJsonPrimitive }?.asString == "passed") test(r) + i.toString() else null
+                }.orEmpty()
+            }.toSet()
             LastRun(
                 green = t.get("green").asInt,
                 yellow = t.get("yellow").asInt,
@@ -404,7 +409,7 @@ object SaffronProjectScan {
                 earlierRows = earlier,
                 unpricedSessions = t.get("unpricedSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,
                 checksNotMet = root.get("accessibility")?.takeIf { it.isJsonObject }?.asJsonObject?.get("checksNotMet")?.takeIf { it.isJsonArray }?.asJsonArray
-                    ?.count { it.isJsonObject && test(it.asJsonObject) in ran } ?: 0,
+                    ?.count { it.isJsonObject && test(it.asJsonObject) + it.asJsonObject.get("step")?.takeIf { s -> s.isJsonPrimitive }?.asString in passed } ?: 0,
                 tokensIncompleteSessions = t.get("tokensIncompleteSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,
             )
         }.getOrNull()

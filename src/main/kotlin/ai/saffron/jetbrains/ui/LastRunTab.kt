@@ -59,6 +59,9 @@ internal fun lastRunEmptyText(status: ProjectStatus?, teardownFailed: Boolean = 
     }
 }
 
+/** The row heading a run folded into an earlier report: its own counts, and never a check of its own that did not hold left out (VS Code's words; found in review). */
+internal fun thisRunLabel(own: ThisRun, unmet: Int): String = "This run: ${own.counts}" + if (unmet > 0) ", ${notMetText(unmet)}" else ""
+
 /** A run of named scenarios folded into the earlier report (the runner's foldIntoRun): its own [counts], and how many rows came from earlier runs. */
 internal class ThisRun(val counts: String, val earlierRows: Int)
 
@@ -551,7 +554,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         }
         // A run of named scenarios folded into the earlier report: its own counts head the rows, which may be earlier runs'.
         val folded = run?.let(::thisRun)
-        if (folded != null && !attention.isNullOrEmpty()) root.insert(headline(folded), 0)
+        if (folded != null && !attention.isNullOrEmpty()) root.insert(headline(folded, run?.combined?.checksNotMet ?: 0), 0)
         // What the accessibility checks found. A run that lists no scenario says above it what the empty tree would have.
         var emptyRow: DefaultMutableTreeNode? = null
         run?.accessibility?.let { a ->
@@ -579,7 +582,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
                         model.nodeChanged(it)
                     }
                 }
-                if (folded == null && report.thisRun != null && attention.isNotEmpty()) model.insertNodeInto(headline(report.thisRun), root, 0)
+                if (folded == null && report.thisRun != null && attention.isNotEmpty()) model.insertNodeInto(headline(report.thisRun, run?.combined?.checksNotMet ?: 0), root, 0)
                 if (report.anyRows) {
                     for (node in root.depthFirstEnumeration().toList()) {
                         val r = (node as? DefaultMutableTreeNode)?.userObject as? RunRow ?: continue
@@ -608,8 +611,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         was?.let { w -> TreeUtil.findNode(root) { (it.userObject as? RunRow)?.attention?.let(::attentionTraceSelector) == w } }?.let { tree.selectionPath = TreePath(it.path) }
     }
 
-    private fun headline(own: ThisRun) = DefaultMutableTreeNode(
-        RunRow("This run: ${own.counts}", "${own.earlierRows} more in the report from earlier runs", AllIcons.General.Information,
+    private fun headline(own: ThisRun, unmet: Int) = DefaultMutableTreeNode(
+        RunRow(thisRunLabel(own, unmet), "${own.earlierRows} more in the report from earlier runs", if (unmet > 0) AllIcons.General.Warning else AllIcons.General.Information,
             "A run of named scenarios keeps the earlier report's other rows; those marked \"from an earlier run\" are not this run's."),
     )
 

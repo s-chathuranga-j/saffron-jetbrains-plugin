@@ -819,12 +819,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
         fun checked(json: String) = Gson().fromJson("""{"totals":{"green":3},"attention":[],"accessibility":$json}""", StatusLastRun::class.java)
         val unmet = checked("""{"new":1,"known":0,"person":1,"notMet":2,"scanned":12}""")
         assertEquals("Every scenario passed, 2 accessibility checks not met: 3 green", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = unmet)))
-        assertEquals("1 new issue · 1 needs a person's review · 2 written checks not met", unmet.accessibility!!.text())
+        assertEquals("1 new issue · 1 needs a person's review · 2 written checks did not hold", unmet.accessibility!!.text())
         assertEquals("0 new issues · 4 known", checked("""{"new":0,"known":4,"person":0,"notMet":0,"scanned":12}""").accessibility!!.text())
         assertEquals("0 new issues · 2 written checks did not run", checked("""{"new":0,"known":0,"person":0,"notMet":0,"notRun":2,"scanned":3}""").accessibility!!.text())
         // Ran without the scan beside others that had it: saffron a11y --check is no pass over them (found in review).
-        assertEquals("0 new issues · 1 scenario not checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"unchecked":1}""").accessibility!!.text())
-        assertEquals("0 new issues · 3 not checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"notChecked":3}""").accessibility!!.text())
+        assertEquals("0 new issues · 1 scenario ran without the scan or with other settings", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"unchecked":1}""").accessibility!!.text())
+        assertEquals("0 new issues · 3 page states or parts not checked", checked("""{"new":0,"known":0,"person":0,"notMet":0,"scanned":3,"notChecked":3}""").accessibility!!.text())
         // A run of one scenario, beside an earlier run's check that did not hold: not this run's (found in review).
         fun beside(own: Int) = Gson().fromJson("""{"counts":"1 passed","combined":{"earlierRows":2,"counts":"3 passed","checksNotMet":$own},"attention":[],"accessibility":{"notMet":2,"scanned":3}}""", StatusLastRun::class.java)
         assertEquals("Everything passed: 1 passed in this run, 2 more in the report from earlier runs", ai.saffron.jetbrains.ui.lastRunEmptyText(ProjectStatus(lastRun = beside(0))))
@@ -2548,7 +2548,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
             Files.writeString(root.resolve(".saffron/reports/latest.json"), """{"startedAt":"2026-11-20T10:00:00.000Z",
                 "totals":{"green":2,"yellow":0,"red":1,"costUsd":0,"aiCalls":0},
                 "invocation":{"scenarios":1,"totals":{"green":1,"yellow":0,"red":0,"costUsd":0,"aiCalls":0}},
-                "scenarios":[{"feature":"f.saffron","scenario":"New","status":"green","ranAt":"2026-11-20T10:00:01.000Z"},
+                "scenarios":[{"feature":"f.saffron","scenario":"New","status":"green","ranAt":"2026-11-20T10:00:01.000Z","steps":[{"status":"passed"}]},
                 {"feature":"f.saffron","scenario":"Older","status":"green","ranAt":"2026-11-19T08:00:00.000Z"},
                 {"feature":"f.saffron","scenario":"Old","status":"red","blocked":"recorder","ranAt":"2026-11-19T08:30:00.000Z","steps":[]}]}""")
             val old = Gson().fromJson("""{"feature":"f.saffron","scenario":"Old","status":"red"}""", StatusAttention::class.java)
@@ -2566,6 +2566,12 @@ class SaffronPluginTest : BasePlatformTestCase() {
             unmet("Older")
             assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
                 SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
+            // One that failed its step is a failed scenario already, as the runner counts it (found in review).
+            Files.writeString(report, whole.replace(""""steps":[{"status":"passed"}]""", """"steps":[{"status":"failed"}]""").replaceFirst("{", """{"accessibility":{"checksNotMet":[{"feature":"f.saffron","scenario":"New","step":0,"why":"issues"}]},"""))
+            assertEquals("Last run: 1 passed · 0 pending review · 0 failed · $0.00 · this run; 2 more in the report from earlier runs",
+                SaffronProjectScan.scan(root.toString()).lastRun?.summary(""))
+            // The row heading such a run says a check of its own that did not hold (found in review).
+            assertEquals("This run: 1 passed, 1 accessibility check not met", ai.saffron.jetbrains.ui.thisRunLabel(ai.saffron.jetbrains.ui.ThisRun("1 passed", 2), 1))
             Files.writeString(report, whole)
             // A Ctrl-C that stopped the named run is said under invocation (the runner's notRunOf), so the suite's rows stay.
             Files.writeString(report, Files.readString(report).replace(""""invocation":{"scenarios":1,""", """"invocation":{"interrupted":true,"notRun":3,"scenarios":1,"""))
