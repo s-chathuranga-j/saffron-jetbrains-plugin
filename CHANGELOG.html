@@ -1,0 +1,405 @@
+<h3>Unreleased</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>License 1.2 no longer names open-source licenses as terms a later version may have. What you may do with Saffron stays the same.</li>
+  <li>These notes, the README and the Marketplace page are shorter and say first what you can do.</li>
+</ul>
+<h3>0.9.5 (2026-12-23)</h3>
+<p><b>Fixed</b></p>
+<ul>
+  <li>A stale proposal whose <code>Examples</code> row is gone now tells you to put the row back, or to reject the proposal and run again.</li>
+</ul>
+<h3>0.9.4 (2026-12-20)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>In a run with several workers, Last Run shows how many fixtures run first. Needs <code>saffron-ai</code> 1.7.1.</li>
+</ul>
+<h3>0.9.3 (2026-12-18)</h3>
+<p>Needs <code>saffron-ai</code> 1.7.0 for the new parts.</p>
+<p><b>New</b></p>
+<ul>
+  <li>Last Run follows a run live, wherever you started it, and shows each failure as it comes.</li>
+  <li>The plugin asks before it starts a run while another one is going in the project.</li>
+  <li><b>Open Runner UI</b> (beta) starts <code>saffron ui</code> in your browser.</li>
+  <li>Last Run says what accessibility checks (beta) found in a run.</li>
+  <li>A dotted line marks the step after which a new accessibility problem appears. Hover it for the fix. Needs LSP4IJ.</li>
+</ul>
+<h3>0.9.2 (2026-12-07)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li><b>Eject Recordings</b> (beta) also writes <code>@mobile</code> scenarios (preview), as Mobilewright Test specs in <code>mobilewright/</code>. Needs <code>saffron-ai</code> 1.6.6.</li>
+</ul>
+<h3>0.9.1 (2026-12-06)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>Last Run and CI Runs name the cloud device or iPhone a scenario ran on. Needs <code>saffron-ai</code> 1.6.4.</li>
+</ul>
+<h3>0.9.0 (2026-12-05)</h3>
+<p>Needs <code>saffron-ai</code> 1.6.3 for the new parts.</p>
+<p><b>New</b></p>
+<ul>
+  <li><b>Open Video</b> plays a failed scenario's video, of the page or the device. Set <code>"video": "retain-on-failure"</code> in <code>saffron.config.json</code> first.</li>
+  <li><b>Open Crash Report</b> shows the report of a mobile app that crashed.</li>
+  <li><b>Run scenario</b> on a mobile scenario asks whether to run it on iOS, on Android or on both.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li>Last Run says iOS or Android on each mobile result.</li>
+  <li>Saffron's tags are completed as you type. <code>@ios</code> or <code>@android</code> without <code>@mobile</code> gets a hint, because it runs in the browser.</li>
+</ul>
+<h3>0.8.8 (2026-12-04)</h3>
+<p>Needs <code>saffron-ai</code> 1.6.2 for the new parts.</p>
+<p><b>After you update</b></p>
+<ul>
+  <li>If you have mobile recordings, update <code>saffron-ai</code> to 1.6.2. The clean-up of an older version deletes the StepSets recorded on a device.</li>
+</ul>
+<p><b>New</b></p>
+<ul>
+  <li><b>Open Replay</b> also steps through a mobile scenario.</li>
+  <li>You can accept one StepSet's steps from a mobile proposal.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li><b>Remove All</b> in Orphans refuses when an older <code>saffron-ai</code> would delete StepSets recorded on a device.</li>
+</ul>
+<h3>0.8.7 (2026-12-02)</h3>
+<p>Needs <code>saffron-ai</code> 1.6.0 for the new parts.</p>
+<p><b>New</b></p>
+<ul>
+  <li>The <b>Platform</b> choice runs mobile scenarios (preview) on iOS, on Android or on both.</li>
+  <li><b>Accept All</b> can also take proposals past the notes you tick, but never a healed database check.</li>
+  <li>You can reject a proposal file that Saffron cannot read.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li><b>Accept Selected</b> asks before it takes an unverified proposal, and refuses a stale one. <b>Reject Selected</b> asks before it deletes.</li>
+  <li>Files names the scenarios whose recording cannot be read. Costs say what they leave out.</li>
+  <li>When Saffron cannot start, the message says what to do.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Rerun no longer repeats an accept, a reject or a clean-up. It could accept or delete things you had not seen.</li>
+  <li><b>Remove All</b> refuses when a <code>saffron-ai</code> older than 1.6.0 would delete your mobile recordings.</li>
+  <li>On Windows, a scenario with <code>%</code> in its name runs.</li>
+</ul>
+<h3>0.8.6 (2026-11-29)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>The plugin is now under the Saffron Free Use License 1.1, as <code>saffron-ai</code> 1.5.1 is.</li>
+  <li>After a run of single scenarios, Last Run marks the results that come from an earlier run.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Right-click <b>Run</b> no longer uses a saved configuration with extra arguments, such as one that records everything again.</li>
+  <li>Orphans lists the recordings of removed StepSets too. <b>Remove All</b> deleted them without showing them.</li>
+  <li>Rerun finds a scenario again after you add lines above it.</li>
+</ul>
+<h3>0.8.5 (2026-11-21)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Last Run shows the rows a database check found (beta), and the rows that cleanup could not undo.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li>Files marks a <code>db</code> setting that Saffron would refuse.</li>
+  <li>Text blocks in backticks have colours.</li>
+  <li>The tool window appears as soon as you run <code>saffron init</code> in an open project.</li>
+</ul>
+<h3>0.8.4 (2026-11-20)</h3>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Last Run no longer says that everything passed when the teardown failed. Check then for processes or containers left running.</li>
+</ul>
+<h3>0.8.3 (2026-11-17)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>The editor marks more mistakes that stop a run, such as an <code>Examples</code> table without rows. Needs <code>saffron-ai</code> 1.4.1.</li>
+  <li>Files shows new files and folders without Refresh.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>CI Runs no longer runs scripts from a downloaded run. Such a script could have started an import without a click.</li>
+  <li>The proposal or scenario you selected stays selected when a list reloads.</li>
+  <li>Rerun runs the right file when two files have the same name.</li>
+  <li>Files marks a file that Saffron cannot read, and counts the scenarios of files with other encodings.</li>
+  <li>A slow disk or network folder no longer freezes the IDE when you open a file.</li>
+  <li>On Windows, a test folder on another drive is listed.</li>
+</ul>
+<h3>0.8.2 (2026-11-10)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>A failure that your app did not cause, such as a missing environment variable, is shown as not run. Needs <code>saffron-ai</code> 1.4.0.</li>
+  <li>Healed database checks and new database writes are marked as held from <b>Accept All</b>.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li><b>Eject to Playwright</b> writes to the right project, and takes file names with spaces.</li>
+  <li><b>Open Trace</b> finds scenarios outside the project folder.</li>
+  <li>A slow disk no longer freezes the IDE when you run a scenario or select a proposal.</li>
+  <li>The Dashboard no longer jumps back to the top after a refresh.</li>
+</ul>
+<h3>0.8.1 (2026-11-07)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>From Proposals you can export a bundle, open a draft pull request, write Playwright specs (beta), and accept one StepSet's steps.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>After <b>Remove All</b>, the Run button no longer deletes recordings again without asking.</li>
+</ul>
+<h3>0.8.0 (2026-11-05)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li><b>Accept All</b> asks first, because it also accepts proposals you have not read.</li>
+  <li>Proposals that fail another <code>Examples</code> row or weaken a check are marked as held from <b>Accept All</b>.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Right-click <b>Run</b> inside a <code>Fixture:</code>, or in a file in another language, no longer runs the scenario above it.</li>
+  <li>A file whose name starts with a dash runs.</li>
+</ul>
+<h3>0.7.9 (2026-11-04)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>A mistyped data reference on an <code>Examples:</code> line is marked as you type. Needs <code>saffron-ai</code> 1.3.2.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>The Run button no longer repeats <b>Accept All</b>, which could accept proposals you had not seen.</li>
+</ul>
+<h3>0.7.8 (2026-11-02)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>A proposal lists the changes it suggests to your feature files. Needs <code>saffron-ai</code> 1.3.1.</li>
+  <li>Files says when it cannot read a folder, instead of leaving its files out.</li>
+</ul>
+<h3>0.7.7 (2026-10-30)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li><code>Fixture:</code> lines have colours.</li>
+  <li>More proposals that need a closer look are marked as held from <b>Accept All</b>.</li>
+  <li>A proposal that fails another row of its Outline says FAILS A ROW, never verified.</li>
+</ul>
+<h3>0.7.6 (2026-10-28)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>Heals that drop a request or a check, and unstable recordings, are marked as held from <b>Accept All</b>. Needs <code>saffron-ai</code> 1.2.2.</li>
+</ul>
+<h3>0.7.5 (2026-10-28)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>Proposals marks what <b>Accept All</b> leaves out for you to read.</li>
+  <li>Orphans works while a feature file has a mistake in it. <b>Remove All</b> waits until you fix the file. Needs <code>saffron-ai</code> 1.2.1.</li>
+  <li>A command that takes too long stops and says so.</li>
+</ul>
+<h3>0.7.4 (2026-10-26)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li><b>Open Replay</b> steps through the requests of an API scenario (beta). Needs <code>saffron-ai</code> 1.2.0.</li>
+</ul>
+<h3>0.7.3 (2026-10-22)</h3>
+<p><b>Fixed</b></p>
+<ul>
+  <li>On macOS and Windows, a folder named <code>Features</code> is found when the configuration says <code>features</code>.</li>
+  <li>Tabs that need a newer <code>saffron-ai</code> say which version.</li>
+</ul>
+<h3>0.7.2 (2026-10-21)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>The plugin uses no parts of the IDE that JetBrains calls deprecated or experimental.</li>
+</ul>
+<h3>0.7.1 (2026-10-21)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>A run you stopped is shown as interrupted, with how many scenarios did not run. Needs <code>saffron-ai</code> 1.0.1.</li>
+  <li>Screen readers name the lists, trees and fields of the tool window.</li>
+  <li>A <code>saffron-ai</code> installed in a folder above the project is used, as in a monorepo.</li>
+  <li>Files and right-click <b>Run</b> read feature files in other languages.</li>
+  <li><b>Accept All</b> says that it leaves out unverified proposals and those from CI.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Right-click <b>Run</b> runs the right scenario when a file has two with the same name.</li>
+  <li>Last Run opens the picture of the failure, not an earlier one.</li>
+  <li>Ticked files stay ticked while you search.</li>
+  <li><b>Run Tagged</b> skips a tag it cannot use, and names it.</li>
+</ul>
+<h3>0.7.0 (2026-10-14)</h3>
+<p><b>After you update</b></p>
+<ul>
+  <li>Files and right-click <b>Run</b> use only your test folder, <code>features</code> in <code>saffron.config.json</code>. Cucumber files elsewhere no longer run or get recorded.</li>
+</ul>
+<p><b>New</b></p>
+<ul>
+  <li>CI Runs shows a run as one page: screenshots, what the agent said, and the proposals. Needs <code>saffron-ai</code> 1.0.0.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li>CI Runs says what a GitHub run left to see before you select it.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>A path from a report or a CI run opens only inside your project.</li>
+  <li><b>Run Selected</b> never runs files of the project you switched away from.</li>
+  <li><b>Remove All</b> refuses when Saffron could not check every recording.</li>
+  <li>A CI run without a reported price no longer shows $0.00.</li>
+</ul>
+<h3>0.6.2 (2026-10-06)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>After a run in several browsers, Last Run and CI Runs show the result and the replay of each. Needs <code>saffron-ai</code> 0.9.9.</li>
+</ul>
+<h3>0.6.1 (2026-10-06)</h3>
+<p>Needs <code>saffron-ai</code> 0.9.8 for the new parts.</p>
+<p><b>New</b></p>
+<ul>
+  <li><b>Run scenario</b>, <b>Replay only</b> and <b>Headed</b> stand above each scenario. Needs LSP4IJ.</li>
+  <li>Right-click <b>Run</b> inside a scenario runs only that one.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li><b>Open Trace</b> finds a single row of a Scenario Outline.</li>
+  <li>Results that wait for you say "pending review". Some said "healed" for a first recording.</li>
+</ul>
+<h3>0.6.0 (2026-10-05)</h3>
+<p>Needs <code>saffron-ai</code> 0.9.7 for the new parts.</p>
+<p><b>New</b></p>
+<ul>
+  <li>CI Runs shows what a run found, without importing it.</li>
+  <li><b>Open Report</b> and <b>Open Trace</b> show a CI run and change nothing in your project.</li>
+  <li>Above 100 MB, the plugin asks before it downloads. Change the limit in Settings, Tools, Saffron.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li>A CI run without results says why.</li>
+</ul>
+<h3>0.5.1 (2026-10-04)</h3>
+<p><b>Fixed</b></p>
+<ul>
+  <li>After you switch projects, the Dashboard no longer shows the page of the other one.</li>
+</ul>
+<h3>0.5.0 (2026-10-04)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>The Dashboard shows passing, failing, flaky and slow scenarios on one page. Needs <code>saffron-ai</code> 0.9.4.</li>
+  <li><b>Open Report</b> in Last Run opens the run's report in your browser.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li><b>Open Replay</b> also works when everything passed.</li>
+</ul>
+<h3>0.4.0 (2026-10-04)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>CI Runs lists your branch's runs on GitHub Actions or Azure Pipelines (experimental). <b>Import</b> brings their heals here. Needs <code>saffron-ai</code> 0.9.3.</li>
+  <li>You sign in with <code>gh</code> or <code>az</code>. The plugin never sees your sign-in.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Text that comes from CI is shown as plain text only.</li>
+  <li>The buttons of the tool window no longer change your saved run configurations.</li>
+  <li>The Dashboard opens a web page only when you click a link.</li>
+  <li>Choosing another project clears the tabs, so a run is never imported into the wrong one.</li>
+</ul>
+<h3>0.3.3 (2026-09-30)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Saffron projects in subfolders are found. With several, choose one at the top of the tool window.</li>
+  <li><code>.feature</code> files run too, and <code>login</code> is a command of the run configurations.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Saffron starts only in a project you trust.</li>
+</ul>
+<h3>0.3.2 (2026-09-29)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>The tooltip of <b>Run Tagged</b> says that the command line also takes expressions, such as <code>@a and not @b</code>.</li>
+</ul>
+<h3>0.3.1 (2026-09-27)</h3>
+<p><b>Fixed</b></p>
+<ul>
+  <li>The tool window opens on IntelliJ IDEA 2026.2.</li>
+  <li><b>Open Replay</b> no longer opens the replay of a later run. Needs <code>saffron-ai</code> 0.9.1.</li>
+</ul>
+<h3>0.3.0 (2026-09-27)</h3>
+<p>Needs <code>saffron-ai</code> 0.9.0 for the new parts.</p>
+<p><b>New</b></p>
+<ul>
+  <li><b>Open Replay</b> steps through a scenario in your browser. Set <code>"trace": "retain-on-failure"</code> in <code>saffron.config.json</code> first.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li><b>Accept Selected</b> and <b>Reject Selected</b> act only on the proposal you saw, never on a newer one.</li>
+  <li>Last Run no longer opens the screenshot of a later run.</li>
+</ul>
+<h3>0.2.5 (2026-09-24)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>A proposal that can no longer be accepted is marked STALE, with what to do. Needs <code>saffron-ai</code> 0.8.5.</li>
+</ul>
+<h3>0.2.4 (2026-09-21)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li><code>{data:...}</code> and <code>{unique:...}</code> have colours.</li>
+  <li>Orphans also lists the screenshots of removed scenarios.</li>
+</ul>
+<h3>0.2.3 (2026-09-21)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Last Run lists failed and healed scenarios. Double-click one to see the page when it went wrong. Needs <code>saffron-ai</code> 0.7.2.</li>
+</ul>
+<h3>0.2.2 (2026-09-20)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Proposals shows what each one changes. Needs <code>saffron-ai</code> 0.6.1.</li>
+  <li>Orphans lists recordings that no scenario uses, and deletes them after you confirm. Needs <code>saffron-ai</code> 0.7.0.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li>The plugin installs without LSP4IJ. Completion and checks need it.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li><b>Accept Selected</b> with nothing ticked accepted every proposal. It now does nothing and says so.</li>
+  <li>Proposals no longer shows an old change beside a newer proposal, which you could have accepted unread.</li>
+  <li>Files with a space in their path run.</li>
+</ul>
+<h3>0.2.1 (2026-09-18)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Four tabs: Proposals, Tags, Health and Dashboard. They need <code>saffron-ai</code> 0.5.4.</li>
+  <li>Run configurations accept or reject single proposals.</li>
+</ul>
+<h3>0.2.0 (2026-09-17)</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Saffron run configurations, which you can save and share.</li>
+  <li>Right-click a file or a folder to run it.</li>
+  <li>The Saffron tool window lists your feature files, runs them and shows the last result.</li>
+</ul>
+<p><b>Improved</b></p>
+<ul>
+  <li>Node.js from nvm or Homebrew is found when you open the IDE from the Dock.</li>
+</ul>
+<h3>0.1.2 (2026-09-14)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>Quoted values, placeholders and tokens have a colour of their own.</li>
+</ul>
+<h3>0.1.1 (2026-09-13)</h3>
+<p><b>Improved</b></p>
+<ul>
+  <li>The hint to install <code>saffron-ai</code> shows once for each project.</li>
+  <li>The file icon suits dark themes.</li>
+</ul>
+<p><b>Fixed</b></p>
+<ul>
+  <li>Without <code>saffron-ai</code> in the project, the plugin fetches the right npm package. The bare name <code>saffron</code> is another package.</li>
+</ul>
+<h3>0.1.0</h3>
+<p><b>New</b></p>
+<ul>
+  <li>Colours for <code>.saffron</code> files.</li>
+  <li>Completion, checks, go to definition and hover in <code>.saffron</code> and <code>.feature</code> files, through LSP4IJ.</li>
+</ul>

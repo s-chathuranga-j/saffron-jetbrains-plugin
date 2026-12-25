@@ -1,0 +1,33 @@
+<p><b>Saffron</b> for JetBrains IDEs: end-to-end tests written in plain language. An AI agent records each test once, and every later run replays the recording with no AI and no tokens.</p>
+
+<p>For IntelliJ IDEA, WebStorm, PyCharm, Rider and other JetBrains IDEs, version 2024.2 or later, Community editions included.</p>
+
+<p><b>What you get</b></p>
+<ul>
+  <li><b>Colours</b> for <code>.saffron</code> files, with no setup.</li>
+  <li><b>Completion</b> with the steps your project already has. A recorded step usually costs no AI, so reuse it.</li>
+  <li><b>Checks as you type</b>, go to definition and hover, in <code>.saffron</code> and <code>.feature</code> files.</li>
+  <li><b>Run</b> a scenario from the line above it, a file or a folder with a right-click, or a saved run configuration.</li>
+  <li><b>Follow a run</b> live, then open a failed step's picture, video or step-by-step replay.</li>
+  <li><b>Review proposals</b>: read what each new recording or heal changes, then accept or reject it.</li>
+  <li><b>CI runs</b>: see what a run on GitHub Actions or Azure Pipelines (experimental) found, and import its heals.</li>
+  <li><b>Suite health</b>: a dashboard, steps that say the same in other words, and recordings no scenario uses.</li>
+  <li><b>Accessibility checks</b> (beta): new problems are marked at the step where they appear. Automatic checks find only some problems.</li>
+  <li><b>Mobile apps</b> (preview): run on iOS or Android, and see the device's screen, video and crash report.</li>
+  <li><b>Export</b> (beta): write your recordings as Playwright specs.</li>
+</ul>
+
+<p><b>Start</b></p>
+<ul>
+  <li>Run <code>npm i -D saffron-ai</code> in your project. The plugin needs version 1.7.1 or later, and Node.js 22.12 or later.</li>
+  <li>Install the free LSP4IJ plugin. Completion, checks and the run buttons above scenarios need it. The rest works without it.</li>
+</ul>
+
+<p><b>Good to know</b></p>
+<ul>
+  <li>Recording and healing use your own AI account, and can cost money. <b>Replay only</b> uses no AI.</li>
+  <li>By default a <code>Then</code> step is never healed. One exception: when a schema change breaks a database check's query, its table, columns and joins may be healed, never its values, expected rows or row count, and you review the heal.</li>
+  <li>The plugin starts Saffron only in a project you trust.</li>
+</ul>
+
+<p><a href="https://saffron-ai.io/docs/editors">Guide</a> · <a href="https://saffron-ai.io/docs/ci-runs-in-your-ide">CI runs in your IDE</a> · <a href="https://saffron-ai.io/docs/license">License</a> · <a href="https://github.com/s-chathuranga-j/saffron-community/issues">Questions and bug reports</a> · <a href="https://github.com/s-chathuranga-j/saffron-jetbrains-plugin">Source of this plugin</a></p>
