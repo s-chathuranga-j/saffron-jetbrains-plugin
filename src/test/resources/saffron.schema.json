@@ -379,7 +379,7 @@
     },
     "ai": {
       "type": "object",
-      "description": "Who records and heals, how carefully, and what it may cost. These settings work at the top of the file too, as before. Never write one in both places.",
+      "description": "Who records and heals, how carefully, and what it may cost. accounts and models stand only here. The other settings work at the top of the file too, as before. Never write one in both places.",
       "additionalProperties": false,
       "patternProperties": {
         "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|results|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
@@ -402,6 +402,509 @@
         }
       },
       "properties": {
+        "accounts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "claude:plan",
+              "claude:key",
+              "claude:cloud",
+              "codex:plan",
+              "codex:key",
+              "antigravity:plan",
+              "cursor:plan"
+            ]
+          },
+          "defaultSnippets": [
+            {
+              "label": "A subscription, then another",
+              "body": [
+                "${1:claude:plan}",
+                "${2:codex:plan}"
+              ]
+            }
+          ],
+          "description": "The AI accounts that record and heal, in the order to use them. When one runs out, the next takes over. \":plan\" is the subscription you are signed in to, \":key\" an API key, billed per use, and \"claude:cloud\" Claude through your company's cloud or gateway. It takes the place of provider. In one run: --provider claude:plan,codex:plan."
+        },
+        "models": {
+          "type": "object",
+          "additionalProperties": false,
+          "defaultSnippets": [
+            {
+              "label": "A model for each provider",
+              "body": {
+                "${1:claude}": "${2:model}"
+              }
+            }
+          ],
+          "description": "The model of each provider, such as { \"claude\": \"opus\" }, or of one account, such as \"codex:key\", which wins. It takes the place of model and healModel.",
+          "properties": {
+            "claude": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of every Claude account, by Claude's own name for it. Or one that records and one that heals."
+            },
+            "claude:plan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Claude plan alone. It wins over the one under \"claude\"."
+            },
+            "claude:key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Claude API key alone. It wins over the one under \"claude\"."
+            },
+            "claude:cloud": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Claude account of your company's cloud or gateway alone. It wins over the one under \"claude\"."
+            },
+            "codex": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of every Codex account, by Codex's own name for it. Or one that records and one that heals."
+            },
+            "codex:plan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Codex plan alone. It wins over the one under \"codex\"."
+            },
+            "codex:key": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Codex API key alone. It wins over the one under \"codex\"."
+            },
+            "antigravity": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of every Antigravity account, by Antigravity's own name for it. Or one that records and one that heals."
+            },
+            "antigravity:plan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Antigravity plan alone. It wins over the one under \"antigravity\"."
+            },
+            "cursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of every Cursor account, by Cursor's own name for it. Or one that records and one that heals."
+            },
+            "cursor:plan": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                  "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file."
+                },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": false,
+                  "properties": {
+                    "record": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that records new scenarios."
+                    },
+                    "heal": {
+                      "type": "string",
+                      "pattern": "^(?!\\s*(?:sk-|AIza|crsr_))[\\s\\S]*\\S",
+                      "errorMessage": "Write a model's name, by your provider's name for it. An API key never goes in this file.",
+                      "description": "The model that heals. A cheaper one is not advised here."
+                    }
+                  }
+                }
+              ],
+              "defaultSnippets": [
+                {
+                  "label": "One model for all",
+                  "body": "${1:model}"
+                },
+                {
+                  "label": "One to record with, one to heal with",
+                  "body": {
+                    "record": "${1:model}",
+                    "heal": "${2:model}"
+                  }
+                }
+              ],
+              "description": "The model of your Cursor plan alone. It wins over the one under \"cursor\"."
+            }
+          }
+        },
         "provider": {
           "enum": [
             "claude",
@@ -503,7 +1006,64 @@
           ],
           "description": "Ends one AI session that has gone on for this many minutes, unfinished. In one run: --max-session-minutes."
         }
-      }
+      },
+      "dependencies": {
+        "accounts": {
+          "properties": {
+            "provider": {
+              "not": {},
+              "doNotSuggest": true,
+              "errorMessage": "\"accounts\" says who records and heals. Take this one out."
+            },
+            "model": {
+              "not": {},
+              "doNotSuggest": true,
+              "errorMessage": "Write it in \"models\", under its provider: \"models\": { \"claude\": \"opus\" }. Then take this one out."
+            },
+            "healModel": {
+              "not": {},
+              "doNotSuggest": true,
+              "errorMessage": "Write it in \"models\", under its provider: \"models\": { \"claude\": { \"heal\": \"opus\" } }. Then take this one out."
+            }
+          }
+        },
+        "models": {
+          "properties": {
+            "model": {
+              "not": {},
+              "doNotSuggest": true,
+              "errorMessage": "Write it in \"models\", under its provider: \"models\": { \"claude\": \"opus\" }. Then take this one out."
+            },
+            "healModel": {
+              "not": {},
+              "doNotSuggest": true,
+              "errorMessage": "Write it in \"models\", under its provider: \"models\": { \"claude\": { \"heal\": \"opus\" } }. Then take this one out."
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "accounts",
+              "antigravityApiKey"
+            ],
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "contains": {
+                  "const": "antigravity:plan"
+                }
+              },
+              "antigravityApiKey": {
+                "const": true
+              }
+            }
+          },
+          "errorMessage": "\"antigravity:plan\" is the Google login. For your Gemini API key, write \"provider\": \"antigravity\" in place of \"accounts\". For the login, take \"antigravityApiKey\" out."
+        }
+      ]
     },
     "results": {
       "type": "object",
@@ -516,7 +1076,7 @@
           "errorMessage": "This setting goes at the top of the file, not in \"results\".",
           "description": "This setting goes at the top of the file, not in \"results\"."
         },
-        "^(?:provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+        "^(?:accounts|models|provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"ai\".",
@@ -570,7 +1130,7 @@
           "errorMessage": "This setting goes at the top of the file, not in \"hooks\".",
           "description": "This setting goes at the top of the file, not in \"hooks\"."
         },
-        "^(?:provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+        "^(?:accounts|models|provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"ai\".",
@@ -1514,6 +2074,12 @@
       "errorMessage": "This goes inside \"mobile\".",
       "description": "This goes inside \"mobile\"."
     },
+    "^(?:accounts|models)$": {
+      "not": {},
+      "doNotSuggest": true,
+      "errorMessage": "This setting goes in \"ai\".",
+      "description": "This setting goes in \"ai\"."
+    },
     "^provider$": {
       "enum": [
         "claude",
@@ -2277,6 +2843,105 @@
             "doNotSuggest": true,
             "errorMessage": "It stands in \"hooks\" too. Keep that one, and take this one out.",
             "description": "How long one command may take, in milliseconds, before it is stopped and counts as failed. Default: 300000, which is 5 minutes. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "accounts"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^provider$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "\"accounts\" says who records and heals. Take this one out.",
+            "description": "Whose agent records and heals. Default: claude. In one run: --provider. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          },
+          "^model$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "Write it in \"ai\", in \"models\", under its provider: \"models\": { \"claude\": \"opus\" }. Then take this one out.",
+            "description": "The model, by your provider's name for it. Without it, the provider's default, which changes over time: name one to keep results and prices the same. In one run: --model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          },
+          "^healModel$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "Write it in \"ai\", in \"models\", under its provider: \"models\": { \"claude\": { \"heal\": \"opus\" } }. Then take this one out.",
+            "description": "Another model for heals. A cheaper one is not advised there. In one run: --heal-model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "models"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^model$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "Write it in \"ai\", in \"models\", under its provider: \"models\": { \"claude\": \"opus\" }. Then take this one out.",
+            "description": "The model, by your provider's name for it. Without it, the provider's default, which changes over time: name one to keep results and prices the same. In one run: --model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          },
+          "^healModel$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "Write it in \"ai\", in \"models\", under its provider: \"models\": { \"claude\": { \"heal\": \"opus\" } }. Then take this one out.",
+            "description": "Another model for heals. A cheaper one is not advised there. In one run: --heal-model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "accounts"
+            ],
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "contains": {
+                  "const": "antigravity:plan"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^antigravityApiKey$": {
+            "const": false,
+            "errorMessage": "\"antigravity:plan\" is the Google login. For your Gemini API key, write \"provider\": \"antigravity\" in place of \"accounts\". For the login, take \"antigravityApiKey\" out."
           }
         }
       }

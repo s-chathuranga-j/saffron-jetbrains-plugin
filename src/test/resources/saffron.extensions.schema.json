@@ -14,7 +14,7 @@
     },
     "helpers": {
       "type": "object",
-      "description": "Programs that your team wrote (beta). The name of each is the word your steps use: \"the queue service has ...\".",
+      "description": "Programs that your team wrote. The name of each is the word your steps use: \"the queue service has ...\".",
       "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "errorMessage": "A name is letters, digits, \"-\" and \"_\", starting with a letter." },
       "additionalProperties": {
         "type": "object",
@@ -67,7 +67,7 @@
     },
     "plugins": {
       "type": "object",
-      "description": "Helpers that come ready-made from npm (beta). The name of each is the word your steps use. npx saffron plugin add <package> writes the entry for you.",
+      "description": "Helpers that come ready-made from npm. The name of each is the word your steps use. npx saffron plugin add <package> writes the entry for you.",
       "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "errorMessage": "A name is letters, digits, \"-\" and \"_\", starting with a letter." },
       "additionalProperties": {
         "type": "object",

@@ -193,7 +193,7 @@ class SaffronSchemaTest : BasePlatformTestCase() {
         installShipped()
         val blocks = mapOf(
             config to listOf(
-                "", "ai", "results", "hooks", "api", "api.services.*", "db", "db.databases.*", "mobile", "mobile.ios", "mobile.android", "mobile.ios.cloud", "mobile.android.cloud",
+                "", "ai", "ai.models", "results", "hooks", "api", "api.services.*", "db", "db.databases.*", "mobile", "mobile.ios", "mobile.android", "mobile.ios.cloud", "mobile.android.cloud",
                 "accessibility", "transport", "transport.browser", "transport.api", "ci", "secrets", "explore", "sessions.*",
             ),
             extensions to listOf("", "helpers.*", "plugins.*"),
@@ -209,6 +209,8 @@ class SaffronSchemaTest : BasePlatformTestCase() {
     fun `test completion offers the values a setting takes`() {
         installShipped()
         assertEquals(listOf("antigravity", "claude", "codex", "cursor"), offeredIn(config, """{ "ai": { "provider": "|" } }""").sorted())
+        val accounts = listOf("antigravity:plan", "claude:cloud", "claude:key", "claude:plan", "codex:key", "codex:plan", "cursor:plan")
+        assertEquals(accounts, offeredIn(config, """{ "ai": { "accounts": ["|"] } }""").sorted())
         assertEquals(listOf("off", "on", "retain-on-failure"), offeredIn(config, """{ "results": { "trace": "|" } }""").sorted())
         val browsers = listOf("chrome", "chromium", "firefox", "msedge", "webkit")
         assertEquals(browsers, offeredIn(config, """{ "browser": "|" }""").sorted())
@@ -228,7 +230,10 @@ class SaffronSchemaTest : BasePlatformTestCase() {
             Triple(config, """{ "ai": { "|maxCostUsd": 5 } }""", "Starts no new AI session once the run has cost this many dollars."),
             Triple(config, """{ "|maxCostUsd": 5 }""", "Its place is in &quot;ai&quot; now."),
             Triple(config, """{ "|trace": "on" }""", "Its place is in &quot;results&quot; now."),
+            Triple(config, """{ "ai": { "|accounts": ["claude:plan"] } }""", "When one runs out, the next takes over."),
+            Triple(config, """{ "ai": { "models": { "|codex:key": "m" } } }""", "The model of your Codex API key alone."),
             // A name in a wrong place: where it goes.
+            Triple(config, """{ "|accounts": ["claude:plan"] }""", "This setting goes in &quot;ai&quot;."),
             Triple(config, """{ "ai": { "|trace": "on" } }""", "This setting goes in &quot;results&quot;."),
             Triple(config, """{ "ai": { "|workers": 2 } }""", "at the top of the file, not in &quot;ai&quot;."),
             Triple(config, """{ "|helpers": {} }""", "Helpers and plugins go in saffron.extensions.json"),
@@ -268,6 +273,14 @@ class SaffronSchemaTest : BasePlatformTestCase() {
             Triple(config, """{ "ci": { "provider": "claude" } }""", "Value should be one of: \"github\", \"azure\""),
             Triple(config, """{ "workers": 0 }""", "Less than the minimum 1"),
             Triple(config, """{ "db": {} }""", "property 'url'"),
+            Triple(config, """{ "accounts": ["claude:plan"] }""", elsewhere),
+            Triple(config, """{ "models": { "claude": "m" } }""", elsewhere),
+            Triple(config, """{ "ai": { "accounts": ["claude"] } }""", "Value should be one of: \"claude:plan\", \"claude:key\", \"claude:cloud\""),
+            Triple(config, """{ "ai": { "models": { "claud": "m" } } }""", "Property 'claud' is not allowed"),
+            // Two answers to one question.
+            Triple(config, """{ "ai": { "accounts": ["claude:plan"], "provider": "claude" } }""", elsewhere),
+            Triple(config, """{ "ai": { "models": { "claude": "m" }, "healModel": "h" } }""", elsewhere),
+            Triple(config, """{ "provider": "claude", "ai": { "accounts": ["claude:plan"] } }""", elsewhere),
             Triple(extensions, """{ "workers": 4 }""", elsewhere),
             Triple(extensions, """{ "helpers": { "queue": { "start": "node queue.mjs", "baseURL": "http://127.0.0.1:4555", "contract": "queue.json", "port": 1 } } }""", "Property 'port' is not allowed"),
             Triple(extensions, """{ "helpers": { "queue": { "start": "node queue.mjs", "baseURL": "http://127.0.0.1:4555" } } }""", "Missing required property 'contract'"),
@@ -320,6 +333,12 @@ class SaffronSchemaTest : BasePlatformTestCase() {
         assertEquals(emptyList<String>(), marks())
 
         open(config, """{ "db": { "databases": { "default": { "url": "{env:A}" }, "orders": { "url": "{env:B}", "writes": true, "allow": ["localhost"], "timeout": 5, "cleanup": "all", "redactColumns": ["ssn"] } } } }""")
+        assertEquals(emptyList<String>(), marks())
+
+        // The accounts take the place of a provider and its models.
+        open(config, """{ "ai": { "accounts": ["claude:plan", "codex:plan", "codex:key"], "models": { "claude": "m", "codex": { "record": "m", "heal": "h" }, "codex:key": { "heal": "h" } }, "maxCostUsd": 5 } }""")
+        assertEquals(emptyList<String>(), marks())
+        open(config, """{ "ai": { "provider": "codex", "models": { "codex": "m" } } }""")
         assertEquals(emptyList<String>(), marks())
 
         // As a file was written before the blocks. That goes on working, so nothing is marked.
