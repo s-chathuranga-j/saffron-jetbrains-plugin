@@ -874,10 +874,21 @@ class SaffronPluginTest : BasePlatformTestCase() {
         assertFalse(ai.saffron.jetbrains.ui.hasReplay(emptyList()))
     }
 
-    fun `test a device row's Open Replay says to turn traces on, from saffron-ai 1_6_2`() {
-        fun note(browser: String?) = ai.saffron.jetbrains.ui.noReplayNote(StatusAttention(scenario = "Buy", browser = browser))
-        for (browser in listOf("ios", "android")) assertTrue(note(browser).contains("saffron-ai 1.6.2 or later, with \"trace\": \"retain-on-failure\""))
-        for (browser in listOf("chromium", null)) assertTrue(note(browser).contains("\"trace\": \"retain-on-failure\""))
+    fun `test a row without a replay or a video says where to turn it on, in the place the project's saffron-ai reads`() {
+        fun row(browser: String?) = StatusAttention(scenario = "Buy", browser = browser)
+        // saffron-ai 1.8.4 and older know no "results" block. The top of the file works in every version, so also in an unknown one.
+        for ((version, block) in mapOf("" to false, "1.7.1" to false, "1.8.4" to false, "1.8.5" to true, "1.9.0" to true, "2.0.0" to true)) {
+            fun place(what: String) = (if (block) "\"results\": { \"$what\": \"retain-on-failure\" }" else "\"$what\": \"retain-on-failure\"") + " in saffron.config.json"
+            for (browser in listOf("ios", "android")) assertEquals(
+                "No execution trace for \"Buy\". On a device Open Replay needs saffron-ai 1.6.2 or later, with ${place("trace")}; then run again.",
+                ai.saffron.jetbrains.ui.noReplayNote(row(browser), version),
+            )
+            for (browser in listOf("chromium", null)) assertEquals(
+                "No execution trace for \"Buy\". Open Replay needs saffron-ai 0.9.0 or later, with ${place("trace")}; then run again.",
+                ai.saffron.jetbrains.ui.noReplayNote(row(browser), version),
+            )
+            assertEquals("No video of \"Buy\". Set ${place("video")}, then run again.", ai.saffron.jetbrains.ui.noVideoNote(row(null), version))
+        }
     }
 
     fun `test a device row says its platform and its device's screen, from saffron-ai 1_6_3's platform or an older runner's browser`() {
@@ -1381,7 +1392,7 @@ class SaffronPluginTest : BasePlatformTestCase() {
         val notes = listOf(
             "behavior change:", "volatile locator:", "check weakened:", "insensitive check:", "requirement not kept:", "unstable recording:", "page not finished:", "row not proved:",
             "write not finished:", "check changed the page:", "date not following the clock:", "data not followed:",
-            "database check repaired after a schema change:", "database write added by the heal:",
+            "database check repaired after a schema change:", "database write added by the heal:", "old answer:",
         )
         assertEquals(notes, ai.saffron.jetbrains.ui.HELD_NOTES)
         for (note in notes) {

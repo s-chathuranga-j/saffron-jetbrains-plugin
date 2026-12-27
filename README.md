@@ -10,6 +10,7 @@ Saffron tests are end-to-end tests written in plain language. An AI agent record
 
 - **Colours** for `.saffron` files, with no setup.
 - **Completion, checks as you type, go to definition and hover** in `.saffron` and `.feature` files. Needs LSP4IJ.
+- **Help in the settings files**, with no setup: names and values as you type, what each setting does, and marks for mistakes. In `saffron.config.json`, and in `saffron.extensions.json`, which names your [helpers and plugins](https://saffron-ai.io/docs/helpers). It comes from the saffron-ai in your project, so it fits your version. Versions up to 1.8.4 bring none.
 - **Run scenario**, **Replay only** and **Headed** above each scenario. On a Scenario Outline they run every row. Needs LSP4IJ.
 - **Right-click, Run** on a feature file, on a folder, or inside a scenario to run only that one.
 - **Run configurations** for `saffron run`, `report`, `trace`, `accept` and other commands, to save and share.
@@ -27,7 +28,13 @@ The Saffron tool window is on the right:
 | Orphans | Delete recordings that no scenario uses |
 | Dashboard | See passing, failing, flaky and slow scenarios |
 
-For videos and replays, set `"video"` and `"trace"` to `"retain-on-failure"` in `saffron.config.json`.
+For videos and replays, put this in `saffron.config.json`:
+
+```json
+{ "results": { "video": "retain-on-failure", "trace": "retain-on-failure" } }
+```
+
+saffron-ai 1.8.4 and older ignore `"results"`. With them, write `"video"` and `"trace"` at the top of the file.
 
 ## Set it up
 
@@ -40,7 +47,7 @@ Always install `saffron-ai` in the project. Without it, the plugin downloads it 
 ## Good to know
 
 - **A run can cost AI usage.** It records what is new and heals what broke, on your own AI account. **Replay only** uses no AI.
-- **Runs are real.** They use your app and its data, and your `setup` and `teardown` commands.
+- **Runs are real.** They use your app and its data, run your `setup` and `teardown` commands, and start the programs that `saffron.extensions.json` names.
 - **By default a `Then` step is never healed.** The one exception is the query of a database check, after a schema change. [How recordings are checked](https://saffron-ai.io/docs/how-recordings-are-checked)
 - **Accept All leaves out proposals that need a closer look.** The rest it accepts, read or not. An `accept` run configuration that names no file does the same, and a `reject` one deletes every proposal.
 - **Remove All in Orphans deletes files.** A recording you delete by mistake must be recorded again, unless Git has it.

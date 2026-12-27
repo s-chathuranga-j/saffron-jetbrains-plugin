@@ -121,10 +121,23 @@ internal fun videoOf(evidence: List<StatusEvidence>, device: Boolean = false): S
 /** An app's crash report (crash.txt, masked), kept on a red where the app crashed, from saffron-ai 1.6.3. */
 internal fun crashOf(evidence: List<StatusEvidence>): StatusEvidence? = evidence.firstOrNull { it.kind == "crash" }
 
-/** Why a row has no replay. A device run (browser "ios" or "android") writes one from saffron-ai 1.6.2. */
-internal fun noReplayNote(a: StatusAttention): String =
-    if (a.browser == "ios" || a.browser == "android") "No execution trace for \"${a.scenario}\". On a device Open Replay needs saffron-ai 1.6.2 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
-    else "No execution trace for \"${a.scenario}\". Open Replay needs saffron-ai 0.9.0 or later, with \"trace\": \"retain-on-failure\" in saffron.config.json; then run again."
+/**
+ * What to write to keep [what], trace or video. After saffron-ai 1.8.4 its place is the "results" block. An older one
+ * passes over that block, so it is told the top of the file, and so is a project of an unknown version: that place always works.
+ */
+private fun keepSetting(what: String, version: String): String {
+    val setting = "\"$what\": \"retain-on-failure\""
+    return (if (runnerAtLeast(version, 1, 8, 5)) "\"results\": { $setting }" else setting) + " in saffron.config.json"
+}
+
+/** Why a row has no replay. A device run (browser "ios" or "android") writes one from saffron-ai 1.6.2. [version] is the project's saffron-ai. */
+internal fun noReplayNote(a: StatusAttention, version: String): String =
+    if (a.browser == "ios" || a.browser == "android") "No execution trace for \"${a.scenario}\". On a device Open Replay needs saffron-ai 1.6.2 or later, with ${keepSetting("trace", version)}; then run again."
+    else "No execution trace for \"${a.scenario}\". Open Replay needs saffron-ai 0.9.0 or later, with ${keepSetting("trace", version)}; then run again."
+
+/** Why a row has no video. [version] is the project's saffron-ai. */
+internal fun noVideoNote(a: StatusAttention, version: String): String =
+    "No video of \"${a.scenario}\". Set ${keepSetting("video", version)}, then run again."
 
 /**
  * Reads, checks and copies a row's picture, then finds the copy in the VFS.
@@ -414,7 +427,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     init {
         toolbar = toolbar(
             action("Open Screenshot", "The page, or the device's screen, at the moment the selected scenario went wrong", AllIcons.FileTypes.Image) { openScreenshot() },
-            action("Open Video", "Play the selected scenario's video: the page, or the device's screen, as it ran (\"video\" in saffron.config.json)", AllIcons.Actions.Play_forward) { openVideo() },
+            action("Open Video", "Play the selected scenario's video: the page, or the device's screen, as it ran (the video setting in saffron.config.json)", AllIcons.Actions.Play_forward) { openVideo() },
             action("Open Crash Report", "The app's crash report, when the selected scenario's app crashed (saffron-ai 1.6.3 or later)", AllIcons.Debugger.Db_exception_breakpoint) { openCrashReport() },
             action("Open Replay", "Step through the selected scenario's run, or every traced scenario when none is selected: the page (or the device's screen) at every action, the network alongside (saffron trace)", AllIcons.Actions.Execute) { openReplay() },
             action("Open Scenario", "Jump to the selected scenario in its feature file", AllIcons.Actions.EditSource) { openScenario() },
@@ -637,7 +650,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         if (a != null && !hasReplay(a.evidence)) {
             // An older runner has no trace setting, so following the second
             // half alone would bring this same message back.
-            note.text = noReplayNote(a)
+            note.text = noReplayNote(a, rendered?.version.orEmpty())
             return false
         }
         clearNote()
@@ -677,7 +690,7 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         val a = selected() ?: return false
         val video = videoOf(a.evidence, device = attentionPlatform(a) != null)
         if (video == null) {
-            note.text = "No video of \"${a.scenario}\". Set \"video\": \"retain-on-failure\" in saffron.config.json, then run again."
+            note.text = noVideoNote(a, rendered?.version.orEmpty())
             return false
         }
         val base = projectRoot.toString()

@@ -1,0 +1,13 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="JavaScript">
+        <JsonSchema.ContentAwareSchemaFileProvider implementation="ai.saffron.jetbrains.SaffronSchemaProvider"/>
+    </extensions>
+    <projectListeners>
+        <!-- An install or an update of saffron-ai reaches the files already open. -->
+        <listener class="ai.saffron.jetbrains.SaffronSchemaListener"
+                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+        <!-- One in a folder above the opened project is looked for when the file is opened. -->
+        <listener class="ai.saffron.jetbrains.SaffronSchemaListener"
+                  topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+    </projectListeners>
+</idea-plugin>

@@ -17,6 +17,10 @@
          that it is part of the platform and this is ignored. Optional: an IDE
          without it still gets the Dashboard, with Open in Browser. -->
     <depends optional="true" config-file="saffron-jcef.xml">com.intellij.modules.jcef</depends>
+    <!-- Help in saffron.extensions.json and saffron.config.json, from the installed saffron-ai's
+         schema. In newer IDEs JSON is its own bundled plugin. Optional: an IDE without it
+         gets everything else. -->
+    <depends optional="true" config-file="saffron-json.xml">com.intellij.modules.json</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <!-- .saffron is a Saffron file: icon + registration; colors come from the

@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "saffron.extensions.json",
+  "description": "The small programs that Saffron starts beside your tests, so that a step can ask a queue or another outside system. A project without them needs no such file. https://saffron-ai.io/docs/helpers",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^(?!(?:\\$schema|helpers|plugins)$)": { "not": {}, "errorMessage": "A program goes under \"helpers\", or under \"plugins\" when it comes from npm. Other settings go in saffron.config.json.", "description": "A program goes under \"helpers\", or under \"plugins\" when it comes from npm. Other settings go in saffron.config.json." }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Tells your editor where this description is. Saffron does not need it."
+    },
+    "helpers": {
+      "type": "object",
+      "description": "Programs that your team wrote (beta). The name of each is the word your steps use: \"the queue service has ...\".",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "errorMessage": "A name is letters, digits, \"-\" and \"_\", starting with a letter." },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start", "baseURL", "contract"],
+        "defaultSnippets": [
+          {
+            "label": "A helper of your own",
+            "body": { "start": "node helpers/${1:queue}.mjs", "baseURL": "http://127.0.0.1:${2:4555}", "contract": "helpers/${1:queue}.json", "env": [] }
+          }
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes.",
+            "description": "The command that starts it, run in your project folder, such as node helpers/queue.mjs. It must keep running for as long as the helper does."
+          },
+          "baseURL": {
+            "type": "string",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#@]*@)?(?:[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\\.0\\.0\\.1|\\[::1\\])(?::\\d+)?(?:[/?#]|$)",
+            "errorMessage": "Write an address on this machine, such as http://127.0.0.1:4555.",
+            "description": "Where it answers, on this machine: http://127.0.0.1:<port>. The program gets the port in the variable PORT."
+          },
+          "contract": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes.",
+            "description": "The OpenAPI file that says what it can be asked. The recording agent reads nothing else about it."
+          },
+          "env": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^(?!PORT$)[A-Za-z_][A-Za-z0-9_]*$", "errorMessage": "Write the name of a variable, never its value. PORT is given by Saffron." },
+            "description": "The names of the environment variables it may read. It gets no others of yours. Their values go in .env, and in CI."
+          },
+          "headers": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$", "errorMessage": "This is no header name." },
+            "patternProperties": {
+              "^(?:[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Aa][Uu][Tt][Hh]-[Tt][Oo][Kk][Ee][Nn])$": { "type": "string", "pattern": "\\{env:[A-Za-z_][A-Za-z0-9_]*\\}", "errorMessage": "Write a key as {env:NAME}, never its value." }
+            },
+            "additionalProperties": { "type": "string" },
+            "description": "Headers sent with every request to it. Write a key as {env:NAME}."
+          }
+        },
+        "patternProperties": {
+          "^package$": { "not": {}, "doNotSuggest": true, "errorMessage": "A package from npm goes under \"plugins\".", "description": "A package from npm goes under \"plugins\"." }
+        }
+      }
+    },
+    "plugins": {
+      "type": "object",
+      "description": "Helpers that come ready-made from npm (beta). The name of each is the word your steps use. npx saffron plugin add <package> writes the entry for you.",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "errorMessage": "A name is letters, digits, \"-\" and \"_\", starting with a letter." },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["package"],
+        "defaultSnippets": [
+          {
+            "label": "A plugin from npm",
+            "body": { "package": "saffron-plugin-${1:rabbitmq}", "env": [] }
+          }
+        ],
+        "properties": {
+          "package": {
+            "type": "string",
+            "pattern": "^(?:@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*$",
+            "errorMessage": "Write the name of an installed npm package, without a version: your package.json says which one.",
+            "description": "The npm package, by its name. It must be installed in your project. It says itself how it starts and what it can be asked."
+          },
+          "env": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^(?!PORT$)[A-Za-z_][A-Za-z0-9_]*$", "errorMessage": "Write the name of a variable, never its value. PORT is given by Saffron." },
+            "description": "The names of the environment variables it may read. One that it reads and that is not here stops it, so an update cannot read more without your yes. Their values go in .env, and in CI."
+          },
+          "baseURL": {
+            "type": "string",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://(?:[^/?#@]*@)?(?:[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\\.0\\.0\\.1|\\[::1\\])(?::\\d+)?(?:[/?#]|$)",
+            "errorMessage": "Write an address on this machine, such as http://127.0.0.1:4555.",
+            "description": "Only to use another port than the plugin's usual one: http://127.0.0.1:<port>."
+          }
+        },
+        "patternProperties": {
+          "^start$": { "not": {}, "doNotSuggest": true, "errorMessage": "A plugin says itself how it starts. A program of your own goes under \"helpers\".", "description": "A plugin says itself how it starts. A program of your own goes under \"helpers\"." },
+          "^contract$": { "not": {}, "doNotSuggest": true, "errorMessage": "A plugin brings its own contract: leave this out.", "description": "A plugin brings its own contract: leave this out." }
+        }
+      }
+    }
+  }
+}

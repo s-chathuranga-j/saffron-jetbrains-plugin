@@ -1,0 +1,2342 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "saffron.config.json",
+  "description": "The settings of your Saffron project. Every one is optional, and so is the file. https://saffron-ai.io/docs/configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Tells your editor where this description is. Saffron does not need it."
+    },
+    "baseURL": {
+      "type": "string",
+      "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+      "errorMessage": "Write an address that starts with http:// or https://.",
+      "description": "The address of the app you test, with http:// or https://. It does not read {env:NAME}: give such an address with --base-url."
+    },
+    "features": {
+      "type": "string",
+      "default": "features",
+      "description": "The folder with your .saffron and .feature files, its subfolders included. Default: features."
+    },
+    "browser": {
+      "default": "chromium",
+      "description": "The browser, or a list to run the suite in each: chromium, chrome, msedge, firefox or webkit. Firefox and WebKit only replay. Default: chromium. In one run: --browser.",
+      "anyOf": [
+        {
+          "enum": [
+            "chromium",
+            "chrome",
+            "msedge",
+            "firefox",
+            "webkit"
+          ]
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "chromium",
+              "chrome",
+              "msedge",
+              "firefox",
+              "webkit"
+            ]
+          }
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*(?:chromium|chrome|msedge|firefox|webkit)(?:\\s*,\\s*(?:chromium|chrome|msedge|firefox|webkit))+\\s*$",
+          "doNotSuggest": true
+        }
+      ]
+    },
+    "device": {
+      "anyOf": [
+        {
+          "enum": [
+            "Blackberry PlayBook",
+            "Blackberry PlayBook landscape",
+            "BlackBerry Z30",
+            "BlackBerry Z30 landscape",
+            "Galaxy Note 3",
+            "Galaxy Note 3 landscape",
+            "Galaxy Note II",
+            "Galaxy Note II landscape",
+            "Galaxy S III",
+            "Galaxy S III landscape",
+            "Galaxy S5",
+            "Galaxy S5 landscape",
+            "Galaxy S8",
+            "Galaxy S8 landscape",
+            "Galaxy S9+",
+            "Galaxy S9+ landscape",
+            "Galaxy S24",
+            "Galaxy S24 landscape",
+            "Galaxy A55",
+            "Galaxy A55 landscape",
+            "Galaxy Tab S4",
+            "Galaxy Tab S4 landscape",
+            "Galaxy Tab S9",
+            "Galaxy Tab S9 landscape",
+            "Galaxy Z Fold 6",
+            "Galaxy Z Fold 6 landscape",
+            "Galaxy Z Fold 6 Cover",
+            "Galaxy Z Fold 6 Cover landscape",
+            "Galaxy Z Fold 7",
+            "Galaxy Z Fold 7 landscape",
+            "Galaxy Z Fold 7 Cover",
+            "Galaxy Z Fold 7 Cover landscape",
+            "Galaxy Z Flip 6",
+            "Galaxy Z Flip 6 landscape",
+            "Galaxy Z Flip 6 Cover",
+            "Galaxy Z Flip 6 Cover landscape",
+            "Galaxy Z Flip 7",
+            "Galaxy Z Flip 7 landscape",
+            "Galaxy Z Flip 7 Cover",
+            "Galaxy Z Flip 7 Cover landscape",
+            "iPad (gen 5)",
+            "iPad (gen 5) landscape",
+            "iPad (gen 6)",
+            "iPad (gen 6) landscape",
+            "iPad (gen 7)",
+            "iPad (gen 7) landscape",
+            "iPad (gen 11)",
+            "iPad (gen 11) landscape",
+            "iPad Mini",
+            "iPad Mini landscape",
+            "iPad Pro 11",
+            "iPad Pro 11 landscape",
+            "iPhone 6",
+            "iPhone 6 landscape",
+            "iPhone 6 Plus",
+            "iPhone 6 Plus landscape",
+            "iPhone 7",
+            "iPhone 7 landscape",
+            "iPhone 7 Plus",
+            "iPhone 7 Plus landscape",
+            "iPhone 8",
+            "iPhone 8 landscape",
+            "iPhone 8 Plus",
+            "iPhone 8 Plus landscape",
+            "iPhone SE",
+            "iPhone SE landscape",
+            "iPhone SE (3rd gen)",
+            "iPhone SE (3rd gen) landscape",
+            "iPhone X",
+            "iPhone X landscape",
+            "iPhone XR",
+            "iPhone XR landscape",
+            "iPhone 11",
+            "iPhone 11 landscape",
+            "iPhone 11 Pro",
+            "iPhone 11 Pro landscape",
+            "iPhone 11 Pro Max",
+            "iPhone 11 Pro Max landscape",
+            "iPhone 12",
+            "iPhone 12 landscape",
+            "iPhone 12 Pro",
+            "iPhone 12 Pro landscape",
+            "iPhone 12 Pro Max",
+            "iPhone 12 Pro Max landscape",
+            "iPhone 12 Mini",
+            "iPhone 12 Mini landscape",
+            "iPhone 13",
+            "iPhone 13 landscape",
+            "iPhone 13 Pro",
+            "iPhone 13 Pro landscape",
+            "iPhone 13 Pro Max",
+            "iPhone 13 Pro Max landscape",
+            "iPhone 13 Mini",
+            "iPhone 13 Mini landscape",
+            "iPhone 14",
+            "iPhone 14 landscape",
+            "iPhone 14 Plus",
+            "iPhone 14 Plus landscape",
+            "iPhone 14 Pro",
+            "iPhone 14 Pro landscape",
+            "iPhone 14 Pro Max",
+            "iPhone 14 Pro Max landscape",
+            "iPhone 15",
+            "iPhone 15 landscape",
+            "iPhone 15 Plus",
+            "iPhone 15 Plus landscape",
+            "iPhone 15 Pro",
+            "iPhone 15 Pro landscape",
+            "iPhone 15 Pro Max",
+            "iPhone 15 Pro Max landscape",
+            "iPhone 16",
+            "iPhone 16 landscape",
+            "iPhone 16 Plus",
+            "iPhone 16 Plus landscape",
+            "iPhone 16 Pro",
+            "iPhone 16 Pro landscape",
+            "iPhone 16 Pro Max",
+            "iPhone 16 Pro Max landscape",
+            "iPhone 16e",
+            "iPhone 16e landscape",
+            "iPhone 17",
+            "iPhone 17 landscape",
+            "iPhone Air",
+            "iPhone Air landscape",
+            "iPhone 17 Pro",
+            "iPhone 17 Pro landscape",
+            "iPhone 17 Pro Max",
+            "iPhone 17 Pro Max landscape",
+            "iPhone 17e",
+            "iPhone 17e landscape",
+            "Kindle Fire HDX",
+            "Kindle Fire HDX landscape",
+            "LG Optimus L70",
+            "LG Optimus L70 landscape",
+            "Microsoft Lumia 550",
+            "Microsoft Lumia 550 landscape",
+            "Microsoft Lumia 950",
+            "Microsoft Lumia 950 landscape",
+            "Nexus 10",
+            "Nexus 10 landscape",
+            "Nexus 4",
+            "Nexus 4 landscape",
+            "Nexus 5",
+            "Nexus 5 landscape",
+            "Nexus 5X",
+            "Nexus 5X landscape",
+            "Nexus 6",
+            "Nexus 6 landscape",
+            "Nexus 6P",
+            "Nexus 6P landscape",
+            "Nexus 7",
+            "Nexus 7 landscape",
+            "Nokia Lumia 520",
+            "Nokia Lumia 520 landscape",
+            "Nokia N9",
+            "Nokia N9 landscape",
+            "Pixel 2",
+            "Pixel 2 landscape",
+            "Pixel 2 XL",
+            "Pixel 2 XL landscape",
+            "Pixel 3",
+            "Pixel 3 landscape",
+            "Pixel 4",
+            "Pixel 4 landscape",
+            "Pixel 4a (5G)",
+            "Pixel 4a (5G) landscape",
+            "Pixel 5",
+            "Pixel 5 landscape",
+            "Pixel 6",
+            "Pixel 6 landscape",
+            "Pixel 6 Pro",
+            "Pixel 6 Pro landscape",
+            "Pixel 6a",
+            "Pixel 6a landscape",
+            "Pixel 7",
+            "Pixel 7 landscape",
+            "Pixel 7 Pro",
+            "Pixel 7 Pro landscape",
+            "Pixel 7a",
+            "Pixel 7a landscape",
+            "Pixel 8",
+            "Pixel 8 landscape",
+            "Pixel 8 Pro",
+            "Pixel 8 Pro landscape",
+            "Pixel 8a",
+            "Pixel 8a landscape",
+            "Pixel 9",
+            "Pixel 9 landscape",
+            "Pixel 9 Pro",
+            "Pixel 9 Pro landscape",
+            "Pixel 9 Pro XL",
+            "Pixel 9 Pro XL landscape",
+            "Pixel 10",
+            "Pixel 10 landscape",
+            "Pixel 10 Pro",
+            "Pixel 10 Pro landscape",
+            "Pixel 10 Pro XL",
+            "Pixel 10 Pro XL landscape",
+            "Moto G4",
+            "Moto G4 landscape",
+            "Desktop Chrome HiDPI",
+            "Desktop Edge HiDPI",
+            "Desktop Firefox HiDPI",
+            "Desktop Safari",
+            "Desktop Chrome",
+            "Desktop Edge",
+            "Desktop Firefox"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "iPhone 15",
+        "Pixel 7"
+      ],
+      "description": "A device profile for the browser, such as \"iPhone 15\" or \"Pixel 7\". For a native app, see mobile. In one run: --device."
+    },
+    "viewport": {
+      "type": "string",
+      "pattern": "^\\s*\\d{2,5}x\\d{2,5}\\s*$",
+      "errorMessage": "Write the width and the height, such as 1280x720.",
+      "examples": [
+        "1280x720",
+        "1920x1080"
+      ],
+      "description": "The window size as width x height, such as \"1280x720\". It wins over the device's. In one run: --viewport."
+    },
+    "workers": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "How many scenarios are replayed at once. Default: 1. In one run: --workers."
+    },
+    "shardBy": {
+      "enum": [
+        "scenario",
+        "file"
+      ],
+      "default": "scenario",
+      "description": "How --shard splits the suite. \"file\" keeps each feature file on one machine. Default: scenario. In one run: --shard-by."
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 1,
+      "description": "How many more times a failed action is tried. Default: 1."
+    },
+    "actionTimeoutMs": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 5000,
+      "description": "How long an action or a check may take before it fails, in milliseconds. Default: 5000."
+    },
+    "pollIntervalMs": {
+      "type": "number",
+      "minimum": 10,
+      "default": 100,
+      "description": "How often a check looks at the page again, in milliseconds. The least is 10. Default: 100."
+    },
+    "strict": {
+      "type": "boolean",
+      "default": false,
+      "description": "Yellow results, which wait for your review, fail the run too. Default: false. In one run: --strict."
+    },
+    "storageState": {
+      "type": "string",
+      "description": "A file with a saved sign-in that every scenario starts with. It holds a real sign-in, so keep it out of git. In one run: --storage-state."
+    },
+    "sessions": {
+      "type": "object",
+      "description": "A saved sign-in for each person of a scenario, by the name the steps use: { \"buyer\": { \"storageState\": \".auth/buyer.json\" } }.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "What this person's browser starts with.",
+        "additionalProperties": false,
+        "properties": {
+          "storageState": {
+            "type": "string",
+            "description": "The file with this person's saved sign-in. Keep it out of git."
+          }
+        }
+      }
+    },
+    "dataDir": {
+      "type": "string",
+      "default": "data",
+      "description": "The folder with your test data. Default: data."
+    },
+    "env": {
+      "type": "string",
+      "description": "The data environment, such as \"staging\": data/users.staging.json is laid over data/users.json. SAFFRON_ENV and --env win over it."
+    },
+    "timezone": {
+      "type": "string",
+      "examples": [
+        "Europe/Berlin",
+        "America/New_York",
+        "UTC"
+      ],
+      "description": "The time zone of the browser and of {date...} values. Set it, so that CI and your machine agree. Default: your machine's."
+    },
+    "dateLocale": {
+      "type": "string",
+      "default": "en-US",
+      "description": "The language of month and day names in {date...} values. Default: en-US."
+    },
+    "requirementTag": {
+      "type": "string",
+      "description": "Which tags name a requirement, as a regular expression. saffron coverage and test plans use it. The default takes @REQ-12, not @smoke. Default: ^@[A-Z][A-Z0-9]*-[A-Z0-9-]*[0-9]$.",
+      "default": "^@[A-Z][A-Z0-9]*-[A-Z0-9-]*[0-9]$"
+    },
+    "capabilities": {
+      "type": "object",
+      "description": "What this environment does not have, such as { \"sso\": false }. A scenario tagged @requires:sso is then red and names what is missing. It is never recorded there.",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "ai": {
+      "type": "object",
+      "description": "Who records and heals, how carefully, and what it may cost. These settings work at the top of the file too, as before. Never write one in both places.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|results|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes at the top of the file, not in \"ai\".",
+          "description": "This setting goes at the top of the file, not in \"ai\"."
+        },
+        "^(?:trace|video|screenshot)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"results\".",
+          "description": "This setting goes in \"results\"."
+        },
+        "^(?:setup|teardown|reset|hookTimeoutMs)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"hooks\".",
+          "description": "This setting goes in \"hooks\"."
+        }
+      },
+      "properties": {
+        "provider": {
+          "enum": [
+            "claude",
+            "codex",
+            "antigravity",
+            "cursor"
+          ],
+          "default": "claude",
+          "description": "Whose agent records and heals. Default: claude. In one run: --provider."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model, by your provider's name for it. Without it, the provider's default, which changes over time: name one to keep results and prices the same. In one run: --model."
+        },
+        "healModel": {
+          "type": "string",
+          "description": "Another model for heals. A cheaper one is not advised there. In one run: --heal-model."
+        },
+        "antigravityApiKey": {
+          "type": "boolean",
+          "default": false,
+          "description": "Antigravity only: uses your Gemini API key, and bills it, even when you are signed in with Google. Default: false."
+        },
+        "maxTurns": {
+          "type": "number",
+          "minimum": 0,
+          "default": 100,
+          "description": "How many turns one AI session may take. Raise it for a very long scenario. Default: 100."
+        },
+        "snapshotMode": {
+          "enum": [
+            "none",
+            "full"
+          ],
+          "default": "none",
+          "description": "\"full\" also shows the agent what each click changed on the page. It costs more. Default: none."
+        },
+        "agentWorkers": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "How many AI sessions run at once. Each is paid for, so three spend three times as fast. Default: 1. In one run: --agent-workers."
+        },
+        "reuseSteps": {
+          "type": "boolean",
+          "default": true,
+          "description": "A new recording reuses steps that your project already recorded. Default: true. In one run: --no-reuse."
+        },
+        "verifyProposals": {
+          "type": "boolean",
+          "default": true,
+          "description": "Replays each new recording, with no AI, before you review it, and runs it once more to test its checks. Default: true. In one run: --no-verify."
+        },
+        "stabilityProofs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 0,
+          "description": "How many more times a new recording is replayed before you review it, 0 to 10. Default: 0. In one run: --stability-proofs."
+        },
+        "rowProofs": {
+          "type": "integer",
+          "minimum": 0,
+          "examples": [
+            1,
+            3
+          ],
+          "description": "On how many other rows of a Scenario Outline a new recording is tried. Default: every row."
+        },
+        "assertionPolicy": {
+          "enum": [
+            "strict",
+            "adaptable-mid"
+          ],
+          "default": "strict",
+          "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario. The last checks never change. Default: strict. In one run: --assertion-policy."
+        },
+        "maxCostUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "examples": [
+            5
+          ],
+          "description": "Starts no new AI session once the run has cost this many dollars. Only Claude reports a price: with another provider, use maxAgentMinutes. In one run: --max-cost."
+        },
+        "maxAgentMinutes": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "examples": [
+            30
+          ],
+          "description": "Starts no new AI session once the run has gone on for this many minutes. In one run: --max-agent-minutes."
+        },
+        "maxSessionMinutes": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "examples": [
+            10
+          ],
+          "description": "Ends one AI session that has gone on for this many minutes, unfinished. In one run: --max-session-minutes."
+        }
+      }
+    },
+    "results": {
+      "type": "object",
+      "description": "What is kept of a run, to look at afterwards. These settings work at the top of the file too, as before. Never write one in both places.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes at the top of the file, not in \"results\".",
+          "description": "This setting goes at the top of the file, not in \"results\"."
+        },
+        "^(?:provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"ai\".",
+          "description": "This setting goes in \"ai\"."
+        },
+        "^(?:setup|teardown|reset|hookTimeoutMs)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"hooks\".",
+          "description": "This setting goes in \"hooks\"."
+        }
+      },
+      "properties": {
+        "trace": {
+          "enum": [
+            "off",
+            "on",
+            "retain-on-failure"
+          ],
+          "default": "off",
+          "description": "Keeps what is needed to step through a run: \"on\" for every scenario, \"retain-on-failure\" for those that are not green. Default: off. In one run: --trace."
+        },
+        "video": {
+          "enum": [
+            "off",
+            "on",
+            "retain-on-failure"
+          ],
+          "default": "off",
+          "description": "Keeps a video of each scenario. It shows every value typed on the page, secrets included, except in password fields. Default: off. In one run: --video."
+        },
+        "screenshot": {
+          "enum": [
+            "viewport",
+            "full-page",
+            "off"
+          ],
+          "default": "viewport",
+          "description": "The picture of a failed step. \"full-page\" takes the whole page, \"off\" takes none. Default: viewport."
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "description": "The commands that run around your tests. --no-hooks skips them for one run. These settings work at the top of the file too, as before. Never write one in both places.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes at the top of the file, not in \"hooks\".",
+          "description": "This setting goes at the top of the file, not in \"hooks\"."
+        },
+        "^(?:provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"ai\".",
+          "description": "This setting goes in \"ai\"."
+        },
+        "^(?:trace|video|screenshot)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"results\".",
+          "description": "This setting goes in \"results\"."
+        }
+      },
+      "properties": {
+        "setup": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes."
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "errorMessage": "Write some text here, in quotes."
+              }
+            }
+          ],
+          "defaultSnippets": [
+            {
+              "label": "A command",
+              "body": "${1:npm run db:seed}"
+            }
+          ],
+          "description": "A command, or a list of them, that runs once before the run. If it fails, no scenario runs."
+        },
+        "teardown": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes."
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "errorMessage": "Write some text here, in quotes."
+              }
+            }
+          ],
+          "defaultSnippets": [
+            {
+              "label": "A command",
+              "body": "${1:npm run db:down}"
+            }
+          ],
+          "description": "A command, or a list of them, that runs once after the run, also when scenarios failed."
+        },
+        "reset": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes."
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "errorMessage": "Write some text here, in quotes."
+              }
+            }
+          ],
+          "defaultSnippets": [
+            {
+              "label": "A command",
+              "body": "${1:npm run db:reset}"
+            }
+          ],
+          "description": "A command, or a list of them, that puts your data back. It runs before each recording and each proof replay, never before a normal replay."
+        },
+        "hookTimeoutMs": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 300000,
+          "description": "How long one command may take, in milliseconds, before it is stopped and counts as failed. Default: 300000, which is 5 minutes."
+        }
+      }
+    },
+    "api": {
+      "type": "object",
+      "description": "The API you test (beta), for @api scenarios and browser steps that call it.",
+      "additionalProperties": false,
+      "properties": {
+        "baseURL": {
+          "type": "string",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "errorMessage": "Write an address that starts with http:// or https://.",
+          "description": "Where requests go. Default: the address of your app, baseURL. In one run: --api-url."
+        },
+        "contract": {
+          "type": "string",
+          "description": "The OpenAPI file, JSON or YAML, that responses are checked against. npx saffron api pin saves it."
+        },
+        "transcript": {
+          "enum": [
+            "on-failure",
+            "on",
+            "off"
+          ],
+          "default": "on-failure",
+          "description": "When the report keeps requests and responses: \"on-failure\" for scenarios that are not green, \"on\" for all. \"off\" keeps only the method, path, status and time. Default: on-failure."
+        },
+        "services": {
+          "type": "object",
+          "description": "More APIs that already run somewhere, by the name your steps use: \"the orders API\".",
+          "propertyNames": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "errorMessage": "A name is letters, digits, \"-\" and \"_\", starting with a letter."
+          },
+          "additionalProperties": {
+            "type": "object",
+            "description": "One more API.",
+            "additionalProperties": false,
+            "required": [
+              "baseURL"
+            ],
+            "properties": {
+              "baseURL": {
+                "type": "string",
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+                "errorMessage": "Write an address that starts with http:// or https://.",
+                "description": "Its address. A user and a password may stand in it, written as {env:NAME}."
+              },
+              "contract": {
+                "type": "string",
+                "description": "Its OpenAPI file."
+              },
+              "headers": {
+                "type": "object",
+                "description": "Headers sent with every request to it. Write a key as {env:NAME}.",
+                "propertyNames": {
+                  "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                  "errorMessage": "This is no header name."
+                },
+                "patternProperties": {
+                  "^(?:[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Aa][Uu][Tt][Hh]-[Tt][Oo][Kk][Ee][Nn])$": {
+                    "type": "string",
+                    "pattern": "\\{env:[A-Za-z_][A-Za-z0-9_]*\\}",
+                    "errorMessage": "Write a key as {env:NAME}, never its value."
+                  }
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "patternProperties": {
+              "^start$": {
+                "not": {},
+                "doNotSuggest": true,
+                "errorMessage": "A program that Saffron starts goes in saffron.extensions.json, a file beside this one.",
+                "description": "A program that Saffron starts goes in saffron.extensions.json, a file beside this one."
+              },
+              "^package$": {
+                "not": {},
+                "doNotSuggest": true,
+                "errorMessage": "A program that Saffron starts goes in saffron.extensions.json, a file beside this one.",
+                "description": "A program that Saffron starts goes in saffron.extensions.json, a file beside this one."
+              },
+              "^env$": {
+                "not": {},
+                "doNotSuggest": true,
+                "errorMessage": "A program that Saffron starts goes in saffron.extensions.json, a file beside this one.",
+                "description": "A program that Saffron starts goes in saffron.extensions.json, a file beside this one."
+              }
+            }
+          }
+        }
+      }
+    },
+    "db": {
+      "type": "object",
+      "description": "The databases your steps check and fill (beta).",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "$ref": "#/definitions/database/properties/url"
+        },
+        "allow": {
+          "$ref": "#/definitions/database/properties/allow"
+        },
+        "writes": {
+          "$ref": "#/definitions/database/properties/writes"
+        },
+        "cleanup": {
+          "$ref": "#/definitions/database/properties/cleanup"
+        },
+        "timeout": {
+          "$ref": "#/definitions/database/properties/timeout"
+        },
+        "redactColumns": {
+          "$ref": "#/definitions/database/properties/redactColumns"
+        },
+        "databases": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Several databases, by the name your steps use. A step that names none uses the one called \"default\".",
+          "propertyNames": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "errorMessage": "A name is letters, digits, \"-\" and \"_\", starting with a letter."
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/database"
+          }
+        }
+      },
+      "dependencies": {
+        "databases": {
+          "properties": {
+            "url": {
+              "not": {},
+              "errorMessage": "With \"databases\", put every setting under the name of its database.",
+              "doNotSuggest": true
+            },
+            "allow": {
+              "not": {},
+              "errorMessage": "With \"databases\", put every setting under the name of its database.",
+              "doNotSuggest": true
+            },
+            "writes": {
+              "not": {},
+              "errorMessage": "With \"databases\", put every setting under the name of its database.",
+              "doNotSuggest": true
+            },
+            "cleanup": {
+              "not": {},
+              "errorMessage": "With \"databases\", put every setting under the name of its database.",
+              "doNotSuggest": true
+            },
+            "timeout": {
+              "not": {},
+              "errorMessage": "With \"databases\", put every setting under the name of its database.",
+              "doNotSuggest": true
+            },
+            "redactColumns": {
+              "not": {},
+              "errorMessage": "With \"databases\", put every setting under the name of its database.",
+              "doNotSuggest": true
+            }
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "databases"
+          ]
+        }
+      ]
+    },
+    "mobile": {
+      "type": "object",
+      "description": "The devices and apps for @mobile scenarios (preview). npx saffron init --mobile writes one for you.",
+      "additionalProperties": false,
+      "properties": {
+        "ios": {
+          "type": "object",
+          "description": "The app and the device for scenarios on iOS.",
+          "additionalProperties": false,
+          "required": [
+            "bundleId"
+          ],
+          "allOf": [
+            {
+              "not": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "device"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "devices"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "cloud"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "errorMessage": "Say where it runs: device, devices or cloud."
+            }
+          ],
+          "properties": {
+            "bundleId": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "description": "The app you test, by its bundle id, such as com.example.app."
+            },
+            "device": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "description": "The simulator's or the iPhone's name or UDID, such as \"iPhone 17\"."
+            },
+            "devices": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "errorMessage": "Write some text here, in quotes."
+              },
+              "description": "Several devices in place of one: scenarios run on whichever is free, and two people of one scenario each get their own."
+            },
+            "app": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "description": "The app to install: a .app or .zip for a simulator, or an .ipa signed for a real iPhone."
+            },
+            "locale": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "examples": [
+                "en-US",
+                "de-DE"
+              ],
+              "description": "The language and region the app starts with, such as en-US."
+            },
+            "cloud": {
+              "type": "object",
+              "description": "A device of a cloud provider, in place of a device of your own. The provider sees everything your app shows and everything typed into it: use test accounts.",
+              "additionalProperties": false,
+              "required": [
+                "provider"
+              ],
+              "if": {
+                "properties": {
+                  "provider": {
+                    "const": "saucelabs",
+                    "doNotSuggest": true
+                  }
+                },
+                "required": [
+                  "provider"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "region": {
+                    "not": {},
+                    "errorMessage": "Only Sauce Labs has a region to pick.",
+                    "doNotSuggest": true
+                  }
+                }
+              },
+              "properties": {
+                "provider": {
+                  "enum": [
+                    "browserstack",
+                    "mobilenext",
+                    "saucelabs",
+                    "testmu",
+                    "testingbot"
+                  ],
+                  "description": "The device cloud. Its driver is installed in your project, and its credentials stand in your environment."
+                },
+                "device": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "errorMessage": "Write some text here, in quotes.",
+                  "description": "A pattern for the device's name, such as \"iPhone 1[56]\" or \"Pixel\"."
+                },
+                "os": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "errorMessage": "Write some text here, in quotes.",
+                  "description": "The system's version, such as \"17\" or \">=17 <19\"."
+                },
+                "region": {
+                  "enum": [
+                    "us-west-1",
+                    "eu-central-1",
+                    "us-east-4",
+                    "asia-south-2"
+                  ],
+                  "description": "Sauce Labs only: the region of your account. Default: us-west-1."
+                }
+              }
+            }
+          },
+          "dependencies": {
+            "devices": {
+              "properties": {
+                "device": {
+                  "not": {},
+                  "errorMessage": "Name one device (device) or several (devices), not both."
+                }
+              }
+            },
+            "cloud": {
+              "required": [
+                "app"
+              ],
+              "properties": {
+                "device": {
+                  "not": {},
+                  "errorMessage": "Name a cloud (cloud) or a device of your own (device, devices), not both."
+                },
+                "devices": {
+                  "not": {},
+                  "errorMessage": "Name a cloud (cloud) or a device of your own (device, devices), not both."
+                }
+              }
+            }
+          }
+        },
+        "android": {
+          "type": "object",
+          "description": "The app and the device for scenarios on Android.",
+          "additionalProperties": false,
+          "required": [
+            "bundleId",
+            "app"
+          ],
+          "allOf": [
+            {
+              "not": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "device"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "devices"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "cloud"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "errorMessage": "Say where it runs: device, devices or cloud."
+            }
+          ],
+          "properties": {
+            "bundleId": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "description": "The app you test, by its package name, such as com.example.app."
+            },
+            "device": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "description": "The emulator's AVD name, such as Pixel_9_Pro, or a phone's serial number, as adb devices shows it."
+            },
+            "devices": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "errorMessage": "Write some text here, in quotes."
+              },
+              "description": "Several devices in place of one: scenarios run on whichever is free, and two people of one scenario each get their own."
+            },
+            "app": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "description": "The .apk to install, afresh before every scenario."
+            },
+            "locale": {
+              "type": "string",
+              "pattern": "\\S",
+              "errorMessage": "Write some text here, in quotes.",
+              "examples": [
+                "en-US",
+                "de-DE"
+              ],
+              "description": "The language and region the app starts with, such as en-US."
+            },
+            "cloud": {
+              "type": "object",
+              "description": "A device of a cloud provider, in place of a device of your own. The provider sees everything your app shows and everything typed into it: use test accounts.",
+              "additionalProperties": false,
+              "required": [
+                "provider"
+              ],
+              "if": {
+                "properties": {
+                  "provider": {
+                    "const": "saucelabs",
+                    "doNotSuggest": true
+                  }
+                },
+                "required": [
+                  "provider"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "region": {
+                    "not": {},
+                    "errorMessage": "Only Sauce Labs has a region to pick.",
+                    "doNotSuggest": true
+                  }
+                }
+              },
+              "properties": {
+                "provider": {
+                  "enum": [
+                    "browserstack",
+                    "mobilenext",
+                    "saucelabs",
+                    "testmu",
+                    "testingbot"
+                  ],
+                  "description": "The device cloud. Its driver is installed in your project, and its credentials stand in your environment."
+                },
+                "device": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "errorMessage": "Write some text here, in quotes.",
+                  "description": "A pattern for the device's name, such as \"iPhone 1[56]\" or \"Pixel\"."
+                },
+                "os": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "errorMessage": "Write some text here, in quotes.",
+                  "description": "The system's version, such as \"17\" or \">=17 <19\"."
+                },
+                "region": {
+                  "enum": [
+                    "us-west-1",
+                    "eu-central-1",
+                    "us-east-4",
+                    "asia-south-2"
+                  ],
+                  "description": "Sauce Labs only: the region of your account. Default: us-west-1."
+                }
+              }
+            }
+          },
+          "dependencies": {
+            "devices": {
+              "properties": {
+                "device": {
+                  "not": {},
+                  "errorMessage": "Name one device (device) or several (devices), not both."
+                }
+              }
+            },
+            "cloud": {
+              "properties": {
+                "device": {
+                  "not": {},
+                  "errorMessage": "Name a cloud (cloud) or a device of your own (device, devices), not both."
+                },
+                "devices": {
+                  "not": {},
+                  "errorMessage": "Name a cloud (cloud) or a device of your own (device, devices), not both."
+                }
+              }
+            }
+          }
+        },
+        "platforms": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "description": "The platforms a scenario runs on. Default: those set up here. In one run: --platform."
+        },
+        "actionTimeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 15000,
+          "description": "How long an action or a check waits for its element, in milliseconds. Default: 15000."
+        },
+        "readyTimeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 30000,
+          "description": "How long the app may take to show its first screen, in milliseconds. Default: 30000."
+        },
+        "scrollLimit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 10,
+          "description": "How many swipes a scroll to an element may take. Default: 10."
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "ios"
+                  ]
+                },
+                {
+                  "required": [
+                    "android"
+                  ]
+                }
+              ]
+            }
+          },
+          "errorMessage": "Set up ios, android or both."
+        },
+        {
+          "if": {
+            "required": [
+              "platforms"
+            ],
+            "properties": {
+              "platforms": {
+                "type": "array",
+                "contains": {
+                  "const": "ios"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ios"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "platforms"
+            ],
+            "properties": {
+              "platforms": {
+                "type": "array",
+                "contains": {
+                  "const": "android"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "android"
+            ]
+          }
+        }
+      ]
+    },
+    "accessibility": {
+      "type": "object",
+      "description": "The accessibility checks (beta).",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|transport|ci|secrets|explore)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes at the top of the file, not in \"accessibility\".",
+          "description": "This setting goes at the top of the file, not in \"accessibility\"."
+        },
+        "^(?:provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"ai\".",
+          "description": "This setting goes in \"ai\"."
+        },
+        "^(?:trace|video|screenshot)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"results\".",
+          "description": "This setting goes in \"results\"."
+        },
+        "^(?:setup|teardown|reset|hookTimeoutMs)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"hooks\".",
+          "description": "This setting goes in \"hooks\"."
+        }
+      },
+      "properties": {
+        "scan": {
+          "type": "boolean",
+          "default": false,
+          "description": "Checks every page your scenarios pass through. Default: false. In one run: --a11y."
+        },
+        "failTests": {
+          "enum": [
+            "steps",
+            "never",
+            "always"
+          ],
+          "default": "steps",
+          "description": "What may fail a test: only a step that asks for the check, \"never\", or \"always\". Default: steps."
+        },
+        "standard": {
+          "enum": [
+            "wcag22aa",
+            "wcag21aa",
+            "wcag20aa"
+          ],
+          "default": "wcag22aa",
+          "description": "The standard to check. A step that names one wins. Default: wcag22aa."
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes."
+          },
+          "description": "CSS selectors for parts that no check looks at."
+        }
+      }
+    },
+    "transport": {
+      "type": "object",
+      "description": "How Saffron reaches a browser in another place, or an API behind a proxy.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:baseURL|features|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|db|mobile|accessibility|ci|secrets|explore)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes at the top of the file, not in \"transport\".",
+          "description": "This setting goes at the top of the file, not in \"transport\"."
+        },
+        "^(?:provider|model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"ai\".",
+          "description": "This setting goes in \"ai\"."
+        },
+        "^(?:trace|video|screenshot)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"results\".",
+          "description": "This setting goes in \"results\"."
+        },
+        "^(?:setup|teardown|reset|hookTimeoutMs)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"hooks\".",
+          "description": "This setting goes in \"hooks\"."
+        }
+      },
+      "properties": {
+        "browser": {
+          "type": "object",
+          "description": "A browser that already runs. It gets the real value of every secret that is typed.",
+          "additionalProperties": false,
+          "properties": {
+            "cdpEndpoint": {
+              "type": "string",
+              "description": "Connects to a Chromium with remote debugging, such as http://browser:9222. It records and replays."
+            },
+            "wsEndpoint": {
+              "type": "string",
+              "description": "Connects to a Playwright server (npx playwright run-server), with any browser. It only replays."
+            }
+          }
+        },
+        "api": {
+          "type": "object",
+          "description": "How requests to the APIs you test go out.",
+          "additionalProperties": false,
+          "properties": {
+            "proxy": {
+              "type": "string",
+              "description": "Sends every API request through this proxy, such as http://proxy.internal:8080."
+            },
+            "ignoreHTTPSErrors": {
+              "type": "boolean",
+              "default": false,
+              "description": "Accepts a certificate that is not trusted, such as a self-signed one. Default: false."
+            },
+            "headers": {
+              "type": "object",
+              "description": "Headers added to requests to the APIs you test, and to no other address. Write a key as {env:NAME}.",
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                "errorMessage": "This is no header name."
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "module": {
+          "type": "string",
+          "description": "A file in your project that gives these settings when the run starts. It is code that can change what your tests see, so the run and its report name it."
+        }
+      }
+    },
+    "ci": {
+      "type": "object",
+      "description": "Where your CI runs, for saffron runs, saffron import --run and the CI views of your editor. Who records and heals is in \"ai\".",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|accessibility|transport|secrets|explore)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes at the top of the file, not in \"ci\".",
+          "description": "This setting goes at the top of the file, not in \"ci\"."
+        },
+        "^(?:model|healModel|antigravityApiKey|maxTurns|snapshotMode|agentWorkers|reuseSteps|verifyProposals|stabilityProofs|rowProofs|assertionPolicy|maxCostUsd|maxAgentMinutes|maxSessionMinutes)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"ai\".",
+          "description": "This setting goes in \"ai\"."
+        },
+        "^(?:trace|video|screenshot)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"results\".",
+          "description": "This setting goes in \"results\"."
+        },
+        "^(?:setup|teardown|reset|hookTimeoutMs)$": {
+          "not": {},
+          "doNotSuggest": true,
+          "errorMessage": "This setting goes in \"hooks\".",
+          "description": "This setting goes in \"hooks\"."
+        }
+      },
+      "properties": {
+        "provider": {
+          "enum": [
+            "github",
+            "azure"
+          ],
+          "description": "GitHub Actions or Azure Pipelines. Default: as your git remote says."
+        },
+        "organization": {
+          "type": "string",
+          "description": "The address of your Azure DevOps organization, https://dev.azure.com/<name>. Default: from your git remote."
+        },
+        "project": {
+          "type": "string",
+          "description": "The Azure DevOps project. Default: from your git remote."
+        },
+        "cacheRuns": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 10,
+          "description": "How many CI runs you looked at are kept on your machine. Default: 10."
+        },
+        "cacheMB": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1024,
+          "description": "How many megabytes they may take. The oldest go first. Default: 1024."
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "description": "Where a secret may be typed.",
+      "additionalProperties": false,
+      "properties": {
+        "origins": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?!https://[^/]*:443/?$)(?!http://[^/]*:80/?$)https?://[^/?#@\\sA-Z]+/?$",
+            "errorMessage": "Write a site with its scheme, in small letters and without a path, such as https://login.example.com."
+          },
+          "description": "Other sites, besides your app, where a secret may be typed, such as your sign-in provider."
+        }
+      }
+    },
+    "explore": {
+      "type": "object",
+      "description": "What Saffron Planner may open while it explores your app.",
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?!https://[^/]*:443/?$)(?!http://[^/]*:80/?$)https?://[^/?#@\\sA-Z]+/?$",
+            "errorMessage": "Write a site with its scheme, in small letters and without a path, such as https://login.example.com."
+          },
+          "description": "Other sites, besides your app, that it may open."
+        },
+        "readOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "Its browser sends no requests but GET, HEAD and OPTIONS. A link that changes data, or a form that sends its fields in the address, is not blocked. Without this, it submits forms for real. Default: false."
+        }
+      }
+    }
+  },
+  "patternProperties": {
+    "^(?:helpers|plugins)$": {
+      "not": {},
+      "doNotSuggest": true,
+      "errorMessage": "Helpers and plugins go in saffron.extensions.json, a file beside this one.",
+      "description": "Helpers and plugins go in saffron.extensions.json, a file beside this one."
+    },
+    "^(?:ios|android|platforms)$": {
+      "not": {},
+      "doNotSuggest": true,
+      "errorMessage": "This goes inside \"mobile\".",
+      "description": "This goes inside \"mobile\"."
+    },
+    "^provider$": {
+      "enum": [
+        "claude",
+        "codex",
+        "antigravity",
+        "cursor"
+      ],
+      "description": "Whose agent records and heals. Default: claude. In one run: --provider. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^model$": {
+      "type": "string",
+      "description": "The model, by your provider's name for it. Without it, the provider's default, which changes over time: name one to keep results and prices the same. In one run: --model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^healModel$": {
+      "type": "string",
+      "description": "Another model for heals. A cheaper one is not advised there. In one run: --heal-model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^antigravityApiKey$": {
+      "type": "boolean",
+      "description": "Antigravity only: uses your Gemini API key, and bills it, even when you are signed in with Google. Default: false. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^maxTurns$": {
+      "type": "number",
+      "minimum": 0,
+      "description": "How many turns one AI session may take. Raise it for a very long scenario. Default: 100. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^snapshotMode$": {
+      "enum": [
+        "none",
+        "full"
+      ],
+      "description": "\"full\" also shows the agent what each click changed on the page. It costs more. Default: none. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^agentWorkers$": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many AI sessions run at once. Each is paid for, so three spend three times as fast. Default: 1. In one run: --agent-workers. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^reuseSteps$": {
+      "type": "boolean",
+      "description": "A new recording reuses steps that your project already recorded. Default: true. In one run: --no-reuse. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^verifyProposals$": {
+      "type": "boolean",
+      "description": "Replays each new recording, with no AI, before you review it, and runs it once more to test its checks. Default: true. In one run: --no-verify. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^stabilityProofs$": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "How many more times a new recording is replayed before you review it, 0 to 10. Default: 0. In one run: --stability-proofs. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^rowProofs$": {
+      "type": "integer",
+      "minimum": 0,
+      "examples": [
+        1,
+        3
+      ],
+      "description": "On how many other rows of a Scenario Outline a new recording is tried. Default: every row. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^assertionPolicy$": {
+      "enum": [
+        "strict",
+        "adaptable-mid"
+      ],
+      "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario. The last checks never change. Default: strict. In one run: --assertion-policy. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^maxCostUsd$": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "examples": [
+        5
+      ],
+      "description": "Starts no new AI session once the run has cost this many dollars. Only Claude reports a price: with another provider, use maxAgentMinutes. In one run: --max-cost. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^maxAgentMinutes$": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "examples": [
+        30
+      ],
+      "description": "Starts no new AI session once the run has gone on for this many minutes. In one run: --max-agent-minutes. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^maxSessionMinutes$": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "examples": [
+        10
+      ],
+      "description": "Ends one AI session that has gone on for this many minutes, unfinished. In one run: --max-session-minutes. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^trace$": {
+      "enum": [
+        "off",
+        "on",
+        "retain-on-failure"
+      ],
+      "description": "Keeps what is needed to step through a run: \"on\" for every scenario, \"retain-on-failure\" for those that are not green. Default: off. In one run: --trace. Its place is in \"results\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^video$": {
+      "enum": [
+        "off",
+        "on",
+        "retain-on-failure"
+      ],
+      "description": "Keeps a video of each scenario. It shows every value typed on the page, secrets included, except in password fields. Default: off. In one run: --video. Its place is in \"results\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^screenshot$": {
+      "enum": [
+        "viewport",
+        "full-page",
+        "off"
+      ],
+      "description": "The picture of a failed step. \"full-page\" takes the whole page, \"off\" takes none. Default: viewport. Its place is in \"results\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^setup$": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S",
+          "errorMessage": "Write some text here, in quotes."
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes."
+          }
+        }
+      ],
+      "defaultSnippets": [
+        {
+          "label": "A command",
+          "body": "${1:npm run db:seed}"
+        }
+      ],
+      "description": "A command, or a list of them, that runs once before the run. If it fails, no scenario runs. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^teardown$": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S",
+          "errorMessage": "Write some text here, in quotes."
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes."
+          }
+        }
+      ],
+      "defaultSnippets": [
+        {
+          "label": "A command",
+          "body": "${1:npm run db:down}"
+        }
+      ],
+      "description": "A command, or a list of them, that runs once after the run, also when scenarios failed. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^reset$": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S",
+          "errorMessage": "Write some text here, in quotes."
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes."
+          }
+        }
+      ],
+      "defaultSnippets": [
+        {
+          "label": "A command",
+          "body": "${1:npm run db:reset}"
+        }
+      ],
+      "description": "A command, or a list of them, that puts your data back. It runs before each recording and each proof replay, never before a normal replay. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    },
+    "^hookTimeoutMs$": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How long one command may take, in milliseconds, before it is stopped and counts as failed. Default: 300000, which is 5 minutes. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it.",
+      "doNotSuggest": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "provider"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^provider$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Whose agent records and heals. Default: claude. In one run: --provider. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "model"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^model$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "The model, by your provider's name for it. Without it, the provider's default, which changes over time: name one to keep results and prices the same. In one run: --model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "healModel"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^healModel$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Another model for heals. A cheaper one is not advised there. In one run: --heal-model. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "antigravityApiKey"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^antigravityApiKey$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Antigravity only: uses your Gemini API key, and bills it, even when you are signed in with Google. Default: false. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "maxTurns"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^maxTurns$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "How many turns one AI session may take. Raise it for a very long scenario. Default: 100. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "snapshotMode"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^snapshotMode$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "\"full\" also shows the agent what each click changed on the page. It costs more. Default: none. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "agentWorkers"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^agentWorkers$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "How many AI sessions run at once. Each is paid for, so three spend three times as fast. Default: 1. In one run: --agent-workers. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "reuseSteps"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^reuseSteps$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "A new recording reuses steps that your project already recorded. Default: true. In one run: --no-reuse. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "verifyProposals"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^verifyProposals$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Replays each new recording, with no AI, before you review it, and runs it once more to test its checks. Default: true. In one run: --no-verify. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "stabilityProofs"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^stabilityProofs$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "How many more times a new recording is replayed before you review it, 0 to 10. Default: 0. In one run: --stability-proofs. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "rowProofs"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^rowProofs$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "On how many other rows of a Scenario Outline a new recording is tried. Default: every row. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "assertionPolicy"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^assertionPolicy$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario. The last checks never change. Default: strict. In one run: --assertion-policy. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "maxCostUsd"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^maxCostUsd$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Starts no new AI session once the run has cost this many dollars. Only Claude reports a price: with another provider, use maxAgentMinutes. In one run: --max-cost. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "maxAgentMinutes"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^maxAgentMinutes$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Starts no new AI session once the run has gone on for this many minutes. In one run: --max-agent-minutes. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ai"
+        ],
+        "properties": {
+          "ai": {
+            "type": "object",
+            "required": [
+              "maxSessionMinutes"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^maxSessionMinutes$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
+            "description": "Ends one AI session that has gone on for this many minutes, unfinished. In one run: --max-session-minutes. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "object",
+            "required": [
+              "trace"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^trace$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"results\" too. Keep that one, and take this one out.",
+            "description": "Keeps what is needed to step through a run: \"on\" for every scenario, \"retain-on-failure\" for those that are not green. Default: off. In one run: --trace. Its place is in \"results\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "object",
+            "required": [
+              "video"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^video$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"results\" too. Keep that one, and take this one out.",
+            "description": "Keeps a video of each scenario. It shows every value typed on the page, secrets included, except in password fields. Default: off. In one run: --video. Its place is in \"results\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "object",
+            "required": [
+              "screenshot"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^screenshot$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"results\" too. Keep that one, and take this one out.",
+            "description": "The picture of a failed step. \"full-page\" takes the whole page, \"off\" takes none. Default: viewport. Its place is in \"results\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "hooks"
+        ],
+        "properties": {
+          "hooks": {
+            "type": "object",
+            "required": [
+              "setup"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^setup$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"hooks\" too. Keep that one, and take this one out.",
+            "description": "A command, or a list of them, that runs once before the run. If it fails, no scenario runs. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "hooks"
+        ],
+        "properties": {
+          "hooks": {
+            "type": "object",
+            "required": [
+              "teardown"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^teardown$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"hooks\" too. Keep that one, and take this one out.",
+            "description": "A command, or a list of them, that runs once after the run, also when scenarios failed. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "hooks"
+        ],
+        "properties": {
+          "hooks": {
+            "type": "object",
+            "required": [
+              "reset"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^reset$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"hooks\" too. Keep that one, and take this one out.",
+            "description": "A command, or a list of them, that puts your data back. It runs before each recording and each proof replay, never before a normal replay. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "hooks"
+        ],
+        "properties": {
+          "hooks": {
+            "type": "object",
+            "required": [
+              "hookTimeoutMs"
+            ]
+          }
+        }
+      },
+      "then": {
+        "patternProperties": {
+          "^hookTimeoutMs$": {
+            "not": {},
+            "doNotSuggest": true,
+            "errorMessage": "It stands in \"hooks\" too. Keep that one, and take this one out.",
+            "description": "How long one command may take, in milliseconds, before it is stopped and counts as failed. Default: 300000, which is 5 minutes. Its place is in \"hooks\" now. Here it works too: npx saffron config tidy moves it."
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "database": {
+      "type": "object",
+      "description": "One database.",
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^\\s*\\{env:[A-Za-z_][A-Za-z0-9_]*\\}\\s*$",
+          "errorMessage": "Read it from your environment, such as \"{env:DATABASE_URL}\", so that no password stands in this file.",
+          "default": "{env:DATABASE_URL}",
+          "description": "The address, read from your environment: \"{env:DATABASE_URL}\". Put the address itself in .env, and in CI."
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes."
+          },
+          "description": "The hosts and databases that steps may write to, such as [\"localhost\", \"shop_test\"]."
+        },
+        "writes": {
+          "type": "boolean",
+          "default": false,
+          "description": "Lets steps add and change data. Default: false."
+        },
+        "cleanup": {
+          "enum": [
+            "all",
+            "inserts",
+            "none"
+          ],
+          "default": "all",
+          "description": "What is undone when a scenario ends: \"all\" deletes added rows and puts changed ones back, \"inserts\" only deletes added rows, \"none\" leaves everything. Default: all."
+        },
+        "timeout": {
+          "type": "number",
+          "minimum": 0,
+          "default": 3000,
+          "description": "How long a check waits for its rows, in milliseconds. Default: 3000."
+        },
+        "redactColumns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "errorMessage": "Write some text here, in quotes."
+          },
+          "description": "Columns the agent never sees, such as [\"ssn\", \"date_of_birth\"]."
+        }
+      }
+    }
+  }
+}
