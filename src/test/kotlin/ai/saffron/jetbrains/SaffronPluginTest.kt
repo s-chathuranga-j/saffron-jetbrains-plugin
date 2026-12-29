@@ -2443,7 +2443,8 @@ class SaffronPluginTest : BasePlatformTestCase() {
         Files.writeString(base.resolve("saffron.config.json"), "{}")
         try {
             val config = fs.refreshAndFindFileByNioFile(base.resolve("saffron.config.json"))!!
-            assertFalse(SaffronConfigListener.touchesConfig(b, listOf(com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent(null, config, 0, 1)), listOf(b)))
+            // A save too: it can add or change the environments that runs go by.
+            assertTrue(SaffronConfigListener.touchesConfig(b, listOf(com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent(null, config, 0, 1)), listOf(b)))
             assertTrue(SaffronConfigListener.touchesConfig(b, listOf(com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent(null, config)), listOf(b)))
         } finally {
             Files.deleteIfExists(base.resolve("saffron.config.json"))
@@ -2919,6 +2920,47 @@ class SaffronPluginTest : BasePlatformTestCase() {
             assertEquals("android", service.platform)
         } finally {
             service.platform = ""
+            Files.deleteIfExists(base.resolve("saffron.config.json"))
+            base.resolve("features").toFile().deleteRecursively()
+            base.resolve("node_modules").toFile().deleteRecursively()
+        }
+    }
+
+    fun `test the Files tab offers the named environments, and Last Run says where the run was`() {
+        if (SystemInfo.isWindows) return
+        val base = Path.of(project.basePath!!)
+        val service = SaffronStatusService.getInstance(project)
+        try {
+            standInCases(base, "")
+            val status = base.resolve("status.json")
+            Files.writeString(status, """{"packageInstalled":true,"environment":"dev","lastRun":{"environment":"staging","totals":{"green":1},"attention":[]}}""")
+            Files.writeString(base.resolve("node_modules/.bin/saffron"), "#!/bin/sh\ncat '$status'\n")
+            Files.createDirectories(base.resolve("features"))
+            Files.writeString(base.resolve("saffron.config.json"), """{"env":"dev","environments":{"dev":{},"staging":{}}}""")
+            Files.writeString(base.resolve("features/b.saffron"), "Feature: B\n  Scenario: S\n")
+            service.discoverRoots()
+            val panel = ai.saffron.jetbrains.ui.SaffronPanel(project, testRootDisposable)
+            val tab = LastRunTab(project, testRootDisposable)
+            PlatformTestUtil.waitWithEventsDispatching("no Environment choice", { panel.environment.parent.isVisible && tab.ranOn.isVisible }, 60)
+            assertEquals(listOf("", "dev", "staging"), (0 until panel.environment.model.size).map { panel.environment.model.getElementAt(it) })
+            assertEquals("Ran on staging. Runs you start here use dev (Environment, in the Files tab)", tab.ranOn.text)
+            panel.environment.selectedItem = "staging"
+            assertEquals("staging", service.environmentFor(service.root))
+            assertEquals("staging", panel.environment.selectedItem)
+            assertEquals("Ran on staging", tab.ranOn.text)
+            // The environments gone from the config, then back: the choice follows as soon as they are read, and is the one runs pass.
+            Files.writeString(base.resolve("saffron.config.json"), "{}")
+            service.discoverRoots()
+            PlatformTestUtil.waitWithEventsDispatching("still shown", { !panel.environment.parent.isVisible }, 10)
+            assertEquals("", service.environmentFor(service.root))
+            Files.writeString(base.resolve("saffron.config.json"), """{"env":"dev","environments":{"dev":{},"staging":{}}}""")
+            service.discoverRoots()
+            PlatformTestUtil.waitWithEventsDispatching("not shown again", { panel.environment.parent.isVisible }, 10)
+            assertEquals("staging", panel.environment.selectedItem)
+            assertEquals("staging", service.environmentFor(service.root))
+        } finally {
+            service.chooseEnvironment(service.root, "")
+            Files.deleteIfExists(base.resolve("status.json"))
             Files.deleteIfExists(base.resolve("saffron.config.json"))
             base.resolve("features").toFile().deleteRecursively()
             base.resolve("node_modules").toFile().deleteRecursively()

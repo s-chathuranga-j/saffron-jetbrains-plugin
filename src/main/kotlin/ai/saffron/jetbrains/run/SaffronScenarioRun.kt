@@ -42,9 +42,9 @@ object SaffronScenarioRun {
      * of the same name in another file, or in another nested project, gets a
      * name of its own: rewriting that one's configuration would change what
      * its Run tab reruns, and so does a run on another [platform]. The name
-     * says [named], the platform a device scenario runs on (lensNamedPlatform).
+     * says [named], the platform a device scenario runs on (lensNamedPlatform), and the [environment] chosen for [root].
      */
-    fun configuration(project: Project, root: String, target: String, scenario: String, mode: String, index: Int = 0, platform: String = "", named: String = platform): RunnerAndConfigurationSettings {
+    fun configuration(project: Project, root: String, target: String, scenario: String, mode: String, index: Int = 0, platform: String = "", named: String = platform, environment: String = ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(project).environmentFor(java.nio.file.Path.of(root))): RunnerAndConfigurationSettings {
         val dir = FileUtil.toSystemIndependentName(root)
         val paths = SaffronCommand.joinPaths(listOf(target))
         val file = fileOf(target)
@@ -52,16 +52,17 @@ object SaffronScenarioRun {
         val inProject = project.basePath?.let { FileUtil.getRelativePath(FileUtil.toSystemIndependentName(it), "$dir/$file", '/') } ?: "$dir/$file"
         // The first name whose configuration (the one prepare would reuse, past a saved
         // one: "Saffron: <name>") is free or already this scenario's.
-        val label = listOf(null, file, inProject, "$dir/$file").map { name(scenario, mode, it, named) }.firstOrNull {
+        val label = listOf(null, file, inProject, "$dir/$file").map { SaffronRunner.onEnvironment(name(scenario, mode, it, named), environment) }.firstOrNull {
             val taken = SaffronRunner.slot(project, it).second?.configuration as? SaffronRunConfiguration
-            taken == null || (taken.paths == paths && taken.workingDirectory == dir && taken.platform == platform)
-        } ?: name(scenario, mode, "$dir/$file", named)
+            taken == null || (taken.paths == paths && taken.workingDirectory == dir && taken.platform == platform && taken.environment == environment)
+        } ?: SaffronRunner.onEnvironment(name(scenario, mode, "$dir/$file", named), environment)
         return SaffronRunner.prepare(project, label) {
             it.workingDirectory = dir
             it.paths = paths
             it.replayOnly = mode == "replay"
             it.headed = mode == "headed"
             it.platform = platform
+            it.environment = environment
             // A by-line target is found again from its scenario's name and place at launch (refreshByLine).
             if (lineOf(target) != null) {
                 it.scenario = scenario

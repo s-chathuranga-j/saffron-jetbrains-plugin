@@ -59,6 +59,10 @@ internal fun lastRunEmptyText(status: ProjectStatus?, teardownFailed: Boolean = 
     }
 }
 
+/** Where the run was, and that a run started here goes to another environment ([now]), where it does. */
+internal fun ranOnText(environment: String, now: String?): String =
+    "Ran on $environment" + if (now != null && now != environment) ". Runs you start here use $now (Environment, in the Files tab)" else ""
+
 /** The row heading a run folded into an earlier report: its own counts, and never a check of its own that did not hold left out (VS Code's words). */
 internal fun thisRunLabel(own: ThisRun, unmet: Int): String = "This run: ${own.counts}" + if (unmet > 0) ", ${notMetText(unmet)}" else ""
 
@@ -408,6 +412,8 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
     private var liveShown: List<LiveNote> = emptyList()
     private val liveAlarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, parent)
     private val split = JBSplitter(true, 0.5f)
+    /** The named environment the run was on, and the one runs started here use where that is another; empty without one. */
+    internal val ranOn = com.intellij.ui.components.JBLabel().apply { border = com.intellij.util.ui.JBUI.Borders.empty(4, 8, 0, 8); isVisible = false }
 
     private fun rows(model: DefaultTreeModel, name: String) = Tree(model).apply {
         accessibleContext.accessibleName = name
@@ -462,7 +468,10 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         // One row of the two trees is selected: the buttons above act on it, never on the other tree's.
         liveTree.addTreeSelectionListener { if (liveTree.selectionCount > 0) tree.clearSelection() }
         setContent(JPanel(BorderLayout()).apply {
-            add(note, BorderLayout.NORTH)
+            add(JPanel(BorderLayout()).apply {
+                add(note, BorderLayout.CENTER)
+                add(ranOn, BorderLayout.NORTH)
+            }, BorderLayout.NORTH)
             add(split.apply { secondComponent = JBScrollPane(tree) }, BorderLayout.CENTER)
         })
         start()
@@ -534,6 +543,9 @@ class LastRunTab(project: Project, parent: Disposable) : StatusTab(project, pare
         // Runners before 0.9.1 have no --run and would refuse the command itself.
         shownRun = run?.startedAt?.takeIf { it.isNotBlank() && runnerAtLeast(status?.version ?: "", 0, 9, 1) }
         val attention = run?.attention
+        val environment = run?.environment?.takeIf { it.isNotBlank() }
+        ranOn.text = environment?.let { ranOnText(it, SaffronStatusService.getInstance(project).environmentNow) }.orEmpty()
+        ranOn.isVisible = environment != null
         tree.emptyText.text = lastRunEmptyText(status)
         val started = run?.startedAt
         // Cut short with scenarios listed: the tree says so above them.

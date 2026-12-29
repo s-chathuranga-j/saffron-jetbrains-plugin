@@ -24,6 +24,11 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         renderer = com.intellij.ui.SimpleListCellRenderer.create("") { PLATFORM_LABELS[it] ?: it }
     }
     private val platformLabel = JBLabel("Platform:")
+    /** "" (the default) or one of the working directory's named environments. */
+    private val environment = ComboBox<String>().apply {
+        renderer = com.intellij.ui.SimpleListCellRenderer.create("") { it.ifBlank { "Default" } }
+    }
+    private val environmentLabel = JBLabel("Environment:")
     private val extraArgs = RawCommandLineEditor()
     private val workingDirectory = JBTextField()
 
@@ -40,6 +45,8 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         .addComponent(rerecord)
         .addLabeledComponent(platformLabel, platform)
         .addTooltip("The platform @mobile scenarios run on (saffron run --platform), with the browser and API scenarios beside them. Files or a scenario whose scenarios are all tagged for the other platform only run on their own platform. All passes nothing. Shown when saffron.config.json has a mobile block.")
+        .addLabeledComponent(environmentLabel, environment)
+        .addTooltip("The environment to run on (saffron run --env): its address, its .env file, its test data and its setup commands. Default passes nothing. Shown when saffron.config.json has environments.")
         .addLabeledComponent("Extra arguments:", extraArgs)
         .addTooltip("Anything else saffron accepts, for example --strict or --workers 4.")
         .addLabeledComponent("Working directory:", workingDirectory)
@@ -63,7 +70,7 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         }
         // export reads no paths: its extra arguments (--branch) say where the bundle goes.
         paths.isEnabled = selected !in setOf("report", "prune", "export", "ui")
-        for (c in listOf(tags, replayOnly, headed, rerecord, platform)) c.isEnabled = selected == "run"
+        for (c in listOf(tags, replayOnly, headed, rerecord, platform, environment)) c.isEnabled = selected == "run"
     }
 
     override fun resetEditorFrom(c: SaffronRunConfiguration) {
@@ -80,6 +87,11 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         val shown = configured != null || c.platform.isNotBlank()
         platformLabel.isVisible = shown
         platform.isVisible = shown
+        val named = c.resolvedWorkingDirectory?.let { ai.saffron.jetbrains.ui.SaffronStatusService.getInstance(c.project).environmentsOf(java.nio.file.Path.of(it)) }
+        environment.model = javax.swing.DefaultComboBoxModel((listOf("") + named?.names.orEmpty() + listOf(c.environment)).distinct().toTypedArray())
+        environment.selectedItem = c.environment
+        environmentLabel.isVisible = named != null || c.environment.isNotBlank()
+        environment.isVisible = environmentLabel.isVisible
         extraArgs.text = c.extraArgs
         workingDirectory.text = c.workingDirectory ?: ""
         updateEnabled()
@@ -95,6 +107,7 @@ class SaffronSettingsEditor : SettingsEditor<SaffronRunConfiguration>() {
         c.headed = headed.isSelected
         c.rerecord = rerecord.isSelected
         c.platform = (platform.selectedItem as? String).orEmpty()
+        c.environment = (environment.selectedItem as? String).orEmpty()
         c.extraArgs = extraArgs.text.trim()
         c.workingDirectory = workingDirectory.text.trim()
     }

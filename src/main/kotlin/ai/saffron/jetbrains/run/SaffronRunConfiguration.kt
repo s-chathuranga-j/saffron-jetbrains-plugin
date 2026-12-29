@@ -54,6 +54,11 @@ class SaffronRunConfiguration(project: Project, factory: ConfigurationFactory, n
         get() = options.platform?.trim() ?: ""
         set(value) { options.platform = value }
 
+    /** `saffron run --env`: one of the environments saffron.config.json names, or blank for its default. */
+    var environment: String
+        get() = options.environment?.trim() ?: ""
+        set(value) { options.environment = value }
+
     var extraArgs: String
         get() = options.extraArgs ?: ""
         set(value) { options.extraArgs = value }
@@ -103,6 +108,9 @@ class SaffronRunConfiguration(project: Project, factory: ConfigurationFactory, n
         if (command == "run" && platform.isNotBlank() && platform !in SaffronStatusService.getInstance(project).platformsOf(Path.of(dir)).orEmpty()) {
             throw RuntimeConfigurationError(SaffronProjectScan.platformProblem(Path.of(dir), platform) ?: "--platform $platform: saffron.config.json does not set it up")
         }
+        // Said here too: a name that is gone, and a runner that would take the name to the top address and its setup
+        // commands. The launch checks both again, from the disk (SaffronCommand.forConfiguration).
+        if (command == "run") SaffronStatusService.getInstance(project).environmentsOf(Path.of(dir))?.problem(environment)?.let { throw RuntimeConfigurationError(it) }
     }
 
     override fun suggestedName(): String = SaffronCommand.describe(this)

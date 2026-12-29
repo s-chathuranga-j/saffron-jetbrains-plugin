@@ -322,6 +322,8 @@ class StatusLastRun(
     val notRun: Int? = null,
     /** This run's own counts in the runner's words, never rows kept from earlier runs; absent from older runners. */
     val counts: String? = null,
+    /** The named environment the run was on (saffron-ai 1.8.8); null without one. */
+    val environment: String? = null,
     /** Set when a run of named scenarios was folded into the earlier report: its earlier rows, and the counts of every row. */
     val combined: StatusCombined? = null,
     /** What the run's accessibility checks found, in counts; null where it checked none, and from a runner before 1.7.0. */
@@ -381,6 +383,8 @@ class StatusConfig(val file: String? = null, val effective: JsonObject = JsonObj
 class ProjectStatus(
     val version: String = "",
     val packageInstalled: Boolean = false,
+    /** The named environment a command uses that names none (saffron-ai 1.8.7); null without one. */
+    val environment: String? = null,
     val config: StatusConfig = StatusConfig(),
     /** The effective test folder, relative to the project root; absent from older runners. */
     val featuresDir: String? = null,
@@ -468,11 +472,56 @@ class SaffronStatusService(private val project: Project) : Disposable {
     /** The platforms [dir] sets up (null without a mobile block): from what discovery read, the disk only for a folder it did not find. */
     fun platformsOf(dir: Path): List<String>? = cachedPlatforms(dir).let { if (it != null) it.value else SaffronProjectScan.mobilePlatforms(dir) }
 
+    /** Each of [roots]' named environments (null without any), read when it was discovered. */
+    @Volatile
+    var environments: Map<Path, SaffronEnvironments?> = emptyMap()
+        private set
+
+    private fun environmentKey(root: Path) = "$ENVIRONMENT_KEY:${root.toAbsolutePath().normalize()}"
+
+    /**
+     * The environment chosen for the runs the plugin starts in [root], blank for the default; none where the project
+     * names no environments. A chosen name that is gone from the config, or that this saffron-ai cannot run on, is given
+     * too: the run is refused, where the default would have run another environment's setup commands. No disk read.
+     */
+    fun environmentFor(root: Path): String {
+        cachedEnvironments(root) ?: return ""
+        return PropertiesComponent.getInstance(project).getValue(environmentKey(root), "")
+    }
+
+    /** What discovery read of [root]'s environments, the same that [environmentFor] goes by. No disk read. */
+    fun cachedEnvironments(root: Path): SaffronEnvironments? {
+        val at = root.toAbsolutePath().normalize()
+        return environments.entries.firstOrNull { it.key.toAbsolutePath().normalize() == at }?.value
+    }
+
+    /** Keeps the choice for [root], and tells the tabs: Last Run says when it is another environment than the run's. */
+    fun chooseEnvironment(root: Path, environment: String) {
+        PropertiesComponent.getInstance(project).setValue(environmentKey(root), environment, "")
+        project.messageBus.syncPublisher(TOPIC).statusChanged(latest)
+    }
+
+    /** The named environments of [dir]: from what discovery read, the disk only for a folder it did not find. */
+    fun environmentsOf(dir: Path): SaffronEnvironments? {
+        val at = dir.toAbsolutePath().normalize()
+        val found = environments.entries.firstOrNull { it.key.toAbsolutePath().normalize() == at }
+        return if (found != null) found.value else SaffronProjectScan.environments(dir)
+    }
+
+    /** The environment runs in the shown project use now: the chosen one, else the default the status names. */
+    val environmentNow: String?
+        get() = environmentFor(root).ifBlank { latest.status?.environment ?: environmentsOf(root)?.default }
+
     /** Walks the file system: call off the EDT. */
     fun discoverRoots(): List<Path> =
         (project.basePath?.let { SaffronRoots.discover(Path.of(it)) } ?: emptyList()).also { found ->
             featuresDirs = found.associateWith { SaffronProjectScan.featuresDir(it) }
             mobilePlatforms = found.associateWith { SaffronProjectScan.mobilePlatforms(it) }
+            val named = found.associateWith { SaffronProjectScan.environments(it) }
+            val changed = named.filterValues { it != null } != environments.filterValues { it != null }
+            environments = named
+            // The panel shows what runs pass now, not once the next status is there (up to minutes through npx).
+            if (changed) ApplicationManager.getApplication().invokeLater({ project.messageBus.syncPublisher(TOPIC).statusChanged(latest) }, project.disposed)
             roots = found
         }
 
@@ -575,6 +624,7 @@ class SaffronStatusService(private val project: Project) : Disposable {
     companion object {
         private const val ROOT_KEY = "ai.saffron.jetbrains.root"
         private const val PLATFORM_KEY = "ai.saffron.jetbrains.platform"
+        private const val ENVIRONMENT_KEY = "ai.saffron.jetbrains.environment"
         private const val UNTRUSTED_RECHECK_MS = 2_000
 
         /** Shown instead of running anything in a project the user has not trusted. */

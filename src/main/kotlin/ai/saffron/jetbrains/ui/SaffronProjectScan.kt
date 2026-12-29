@@ -49,6 +49,8 @@ data class LastRun(
     val blocked: Int = 0,
     /** The teardown failed: the runner exits 2 for the run, even when every scenario passed. */
     val teardownFailed: Boolean = false,
+    /** The named environment the run was on (saffron-ai 1.8.7); null without one. */
+    val environment: String? = null,
     /** Rows a run of named scenarios kept from earlier runs: the counts above are this run's alone. */
     val earlierRows: Int = 0,
     /** Sessions that did AI work and reported no price, which [costUsd] leaves out (saffron-ai after 1.6.0); 0 when absent. */
@@ -61,7 +63,7 @@ data class LastRun(
     /** The panel's line: an interrupted run never reads as a finished one. */
     fun summary(ago: String): String {
         val cost = (costUsd?.let { "$" + "%.2f".format(it) } ?: "cost not reported") + costNotes(costUsd != null, unpricedSessions, tokensIncompleteSessions)
-        val stopped = if (interrupted) "Run interrupted (${notRun ?: "some"} not run): " else "Last run: "
+        val stopped = if (interrupted) "Run interrupted (${notRun ?: "some"} not run)${environment?.let { " on $it" }.orEmpty()}: " else "Last run${environment?.let { " on $it" }.orEmpty()}: "
         return "$stopped$green passed · $yellow pending review · ${failedCount(red, blocked)} · $cost$ago" + (if (checksNotMet > 0) " · ${notMetText(checksNotMet)}" else "") + (if (teardownFailed) " · teardown failed" else "") +
             if (earlierRows > 0) " · this run; $earlierRows more in the report from earlier runs" else ""
     }
@@ -89,9 +91,42 @@ data class SaffronProjectState(
     val featuresDir: Path? = null,
     /** The platforms saffron.config.json sets up for `--platform`; null without a mobile block. */
     val mobilePlatforms: List<String>? = null,
+    /** The project's named environments; null without any. */
+    val environments: SaffronEnvironments? = null,
     /** Why the runner refuses the config's `db` (every command stops on it), or null. */
     val configProblem: String? = null,
 )
+
+/**
+ * The environments saffron.config.json names, the [default] one there (SAFFRON_ENV can set another), and the one that
+ * [records] and heals. [old]: the saffron-ai that runs here is, or without an install may be, one before 1.8.7. It reads
+ * no `environments`, so `--env staging` would run at the top address with the top setup commands: a new choice is not
+ * offered, and a run with one kept from before is refused.
+ */
+data class SaffronEnvironments(val names: List<String>, val default: String?, val records: String?, val old: Boolean = false) {
+    /** Why a run on [environment] is refused, or null. */
+    fun problem(environment: String): String? = when {
+        environment.isBlank() -> null
+        old -> "--env $environment: $ENVIRONMENTS_NEED"
+        environment !in names -> "--env $environment: saffron.config.json has no such environment. It has ${names.joinToString(", ")}"
+        else -> null
+    }
+
+    /** How [environment] reads in a choice, "" being the default, which [status] knows best. */
+    fun label(environment: String, status: String? = null): String {
+        if (old && environment.isNotBlank()) return "$environment, needs saffron-ai 1.8.7"
+        val at = environment.ifBlank { status ?: default } ?: return "Default"
+        val role = when {
+            at !in names -> ", not in saffron.config.json"
+            at != records -> ", replays only"
+            else -> ""
+        }
+        return if (environment.isBlank()) "Default ($at$role)" else "$at$role"
+    }
+}
+
+/** What a project whose saffron-ai does not read `environments` is told. */
+internal const val ENVIRONMENTS_NEED = "named environments need saffron-ai 1.8.7 or later, installed in the project: npm i -D saffron-ai@latest"
 
 /**
  * Plain file-system reads (no VFS, no indexes): works in dumb mode and sees
@@ -162,6 +197,7 @@ object SaffronProjectScan {
             packageInstalled = SaffronCommand.installedPackage(base.toString()) != null,
             featuresDir = features,
             mobilePlatforms = mobilePlatforms(base),
+            environments = environments(base),
             configProblem = configProblem(base),
         )
     }
@@ -177,6 +213,16 @@ object SaffronProjectScan {
         val m = mobile.asJsonObject
         val listed = m.get("platforms")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { runCatching { it.asString }.getOrNull() }
         (listed ?: PLATFORMS.filter { m.has(it) }).filter { it in PLATFORMS }
+    }.getOrNull()
+
+    /** The named environments of the project at [base]; null without any, and for a config that cannot be read. */
+    fun environments(base: Path): SaffronEnvironments? = runCatching {
+        val config = JsonParser.parseString(Files.readString(base.resolve("saffron.config.json")).removePrefix("\uFEFF")).asJsonObject
+        val names = config.get("environments")?.takeIf { it.isJsonObject }?.asJsonObject?.keySet()?.toList().orEmpty()
+        if (names.isEmpty()) return null
+        fun string(key: String) = config.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        val version = SaffronCommand.installedVersion(base.toString()) ?: SaffronCommand.npxVersion(base.toString())
+        SaffronEnvironments(names, string("env"), string("recordOn") ?: string("env"), old = version != null && !runnerAtLeast(version, 1, 8, 7))
     }.getOrNull()
 
     /** The two device platforms. */
@@ -405,6 +451,7 @@ object SaffronProjectScan {
                 interrupted = stop != null,
                 notRun = stop?.get("notRun")?.takeIf { it.isJsonPrimitive }?.asInt,
                 teardownFailed = teardownFailed(root),
+                environment = root.get("provenance")?.takeIf { it.isJsonObject }?.asJsonObject?.get("environment")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() },
                 blocked = rows.count { it.get("status")?.asString == "red" && it.get("blocked")?.isJsonPrimitive == true },
                 earlierRows = earlier,
                 unpricedSessions = t.get("unpricedSessions")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 0,

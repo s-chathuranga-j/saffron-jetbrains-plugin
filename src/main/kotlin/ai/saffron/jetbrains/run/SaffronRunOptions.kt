@@ -12,6 +12,8 @@ class SaffronRunOptions : LocatableRunConfigurationOptions() {
     var rerecord: Boolean by property(false)
     /** `--platform` for a run: "ios" or "android"; blank runs every platform the project sets up. */
     var platform: String? by string("")
+    /** `--env` for a run: one of saffron.config.json's `environments`; blank is the default one. */
+    var environment: String? by string("")
     var extraArgs: String? by string("")
     /** The Saffron project to run in; blank means the IDE project directory. */
     var workingDirectory: String? by string("")

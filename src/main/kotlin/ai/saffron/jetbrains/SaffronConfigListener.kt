@@ -31,8 +31,8 @@ class SaffronConfigListener(private val project: Project) : BulkFileListener {
         private val IGNORED = setOf("node_modules", "build", "out", ".gradle", ".git", "dist", "target")
 
         /**
-         * Whether [events] add, move, rename or remove a saffron.config.json under [base] (where discovery looks), never
-         * a save of one (its content changes nothing discovery reads). While no Saffron project is known ([roots] empty),
+         * Whether [events] add, change, move, rename or remove a saffron.config.json under [base] (where discovery looks):
+         * discovery reads its environments, test folder and platforms. While no Saffron project is known ([roots] empty),
          * a folder created, moved or copied in too, which may hold one; once one is, a folder removed or moved that holds
          * a root. Never inside node_modules, build output or .git.
          */
@@ -40,7 +40,7 @@ class SaffronConfigListener(private val project: Project) : BulkFileListener {
             val top = FileUtil.toSystemIndependentName(base).trimEnd('/') + "/"
             fun watched(p: String) = p.startsWith(top) && p.removePrefix(top).split('/').dropLast(1).none { it in IGNORED }
             return events.any { e ->
-                if (e is VFileContentChangeEvent) return@any false
+                if (e is VFileContentChangeEvent) return@any watched(e.path) && e.path.endsWith("/$CONFIG")
                 val paths = listOfNotNull(
                     e.path,
                     (e as? VFileMoveEvent)?.newPath,

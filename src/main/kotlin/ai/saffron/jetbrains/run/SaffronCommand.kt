@@ -162,6 +162,8 @@ object SaffronCommand {
                 if (c.headed) args += "--headed"
                 if (c.rerecord) args += "--rerecord"
                 if (platform.isNotBlank()) args += listOf("--platform", platform)
+                // Before the extra arguments: an --env typed there wins, as the runner takes the last.
+                if (c.environment.isNotBlank()) args += listOf("--env", c.environment)
                 if (c.extraArgs.isNotBlank()) args += ParametersListUtil.parse(c.extraArgs.trim())
                 // The targets last, after `--`, as the VS Code extension runs them: a file named -wip.saffron is a file, never an option.
                 splitPaths(c.paths).takeIf { it.isNotEmpty() }?.let { args += listOf("--") + it.map(target) }
@@ -181,6 +183,10 @@ object SaffronCommand {
     fun forConfiguration(c: SaffronRunConfiguration, windows: Boolean = SystemInfo.isWindows): GeneralCommandLine {
         if (c.command == "run") SaffronScenarioRun.refreshByLine(c)
         val dir = c.resolvedWorkingDirectory
+        // From the disk now: saffron-ai or the config may have changed since the configuration was made.
+        if (c.command == "run" && dir != null && c.environment.isNotBlank()) {
+            ai.saffron.jetbrains.ui.SaffronProjectScan.environments(Path.of(dir))?.problem(c.environment)?.let { throw com.intellij.execution.ExecutionException("Nothing was run. $it") }
+        }
         // On Windows the command runs through cmd.exe (saffron.cmd, npx.cmd), which expands %NAME% inside any
         // argument: a scenario whose name holds % runs by its line there.
         val target: (String) -> String = if (windows && dir != null) { t -> SaffronScenarioRun.percentFree(dir, t) } else { t -> t }

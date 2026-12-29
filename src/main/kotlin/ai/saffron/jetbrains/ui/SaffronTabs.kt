@@ -584,7 +584,7 @@ class TagsTab(project: Project, parent: Disposable) : StatusTab(project, parent)
         note.text = (ticked - tags.toSet()).takeIf { it.isNotEmpty() }
             ?.let { "Skipped ${it.joinToString(", ")}: --filter cannot name a tag with a comma, pipe, space or stray parenthesis." } ?: ""
         if (tags.isEmpty()) return
-        SaffronRunner.execute(project, "Saffron: run ${tags.joinToString(",")}") {
+        SaffronRunner.executeRun(project, "Saffron: run ${tags.joinToString(",")}") {
             it.command = "run"
             it.paths = ""
             it.tags = tags.joinToString(",")

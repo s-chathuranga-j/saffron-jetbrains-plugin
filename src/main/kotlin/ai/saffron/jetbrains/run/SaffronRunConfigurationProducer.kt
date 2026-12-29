@@ -45,10 +45,11 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
         configuration.rerecord = false
         configuration.extraArgs = ""
         configuration.platform = platform(context, root, scenario)
+        configuration.environment = environment(context, root)
         // A by-line target is found again from its scenario's name and place among that name's at launch.
         configuration.scenario = scenario?.takeIf { it.byLine }?.name
         configuration.scenarioIndex = scenario?.takeIf { it.byLine }?.index ?: -1
-        configuration.name = scenario?.let { SaffronScenarioRun.name(it.name, "run") } ?: "Run ${target.name}"
+        configuration.name = SaffronRunner.onEnvironment(scenario?.let { SaffronScenarioRun.name(it.name, "run") } ?: "Run ${target.name}", configuration.environment)
         return true
     }
 
@@ -70,9 +71,13 @@ class SaffronRunConfigurationProducer : LazyRunConfigurationProducer<SaffronRunC
             configuration.tags.isBlank() &&
             // Right-click Run is a plain run: not a lens's Replay only or Headed configuration, a re-record, or one with arguments of its own.
             !configuration.replayOnly && !configuration.headed && !configuration.rerecord && configuration.extraArgs.isBlank() &&
-            // Made under another Platform choice: not what Run means now.
-            configuration.platform == platform(context, root, scenario)
+            // Made under another Platform or Environment choice: not what Run means now.
+            configuration.platform == platform(context, root, scenario) &&
+            configuration.environment == environment(context, root)
     }
+
+    /** The environment chosen for [root]'s runs. No disk read. */
+    private fun environment(context: ConfigurationContext, root: String): String = SaffronStatusService.getInstance(context.project).environmentFor(Path.of(root))
 
     /** The project's Platform choice where [root] sets it up, left off for a caret scenario tagged for the other platform only. No disk read. */
     private fun platform(context: ConfigurationContext, root: String, scenario: Caret?): String {

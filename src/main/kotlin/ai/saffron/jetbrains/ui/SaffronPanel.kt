@@ -75,6 +75,21 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
     private val platformLabel = JBLabel("Platform:").apply { isVisible = false }
     /** Set while [showPlatforms] refills [platform]: its events are not the user's choice. */
     private var fillingPlatforms = false
+    /** The shown project's Environment choice ("" the default), shown where saffron.config.json has `environments`. */
+    internal val environment = object : com.intellij.openapi.ui.ComboBox<String>() {
+        override fun getMaximumSize() = preferredSize
+    }.apply {
+        renderer = com.intellij.ui.SimpleListCellRenderer.create("") { environments?.label(it, service.latest.status?.environment) ?: it }
+        accessibleContext.accessibleName = "Environment"
+        toolTipText = "The environment for the runs you start in this window, above a scenario or with a right-click (saffron run --env): its address, its .env file, its test data and its setup commands. A saved run configuration uses its own. One of them records and heals, the others replay with no AI. Export, eject and the runner UI do not follow this choice."
+    }
+    private val environmentRow = JPanel().apply {
+        layout = BoxLayout(this, BoxLayout.X_AXIS)
+        border = JBUI.Borders.empty(0, 6, 4, 6)
+        isVisible = false
+    }
+    private var environments: SaffronEnvironments? = null
+    private var fillingEnvironments = false
     private val status = JBLabel()
     private val pending = JBLabel()
     private val hint = JBLabel()
@@ -183,8 +198,16 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
             add(platform)
         }
         platform.addActionListener { if (!fillingPlatforms) service.platform = (platform.selectedItem as? String).orEmpty() }
+        environment.addActionListener { if (!fillingEnvironments) service.chooseEnvironment(shownRoot ?: service.root, (environment.selectedItem as? String).orEmpty()) }
+        environmentRow.apply {
+            add(JBLabel("Environment:").apply { labelFor = environment })
+            add(javax.swing.Box.createHorizontalStrut(4))
+            add(environment)
+            add(javax.swing.Box.createHorizontalGlue())
+        }
         val top = JPanel(BorderLayout()).apply {
             add(options, BorderLayout.NORTH)
+            add(environmentRow, BorderLayout.CENTER)
             add(JPanel(BorderLayout()).apply { border = JBUI.Borders.empty(0, 6, 4, 6); add(search, BorderLayout.CENTER) }, BorderLayout.SOUTH)
         }
         val bottom = JPanel().apply {
@@ -204,7 +227,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
 
     // ---------------------------------------------------------------- actions
 
-    private fun runAll() = SaffronRunner.execute(project, "Saffron: run all") {
+    private fun runAll() = SaffronRunner.executeRun(project, "Saffron: run all") {
         it.command = "run"; it.paths = ""; it.tags = ""; it.replayOnly = replayOnly.isSelected; it.headed = headed.isSelected
     }
 
@@ -224,7 +247,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
         // Named by its path: login.saffron in two folders would share one temporary configuration, and Rerun in
         // the first one's Run tab would run the second.
         val name = if (selected.size == 1) "Run ${selected[0].relativePath}" else "Saffron: run ${selected.size} files"
-        SaffronRunner.execute(project, name) {
+        SaffronRunner.executeRun(project, name) {
             it.command = "run"; it.paths = paths; it.tags = ""; it.replayOnly = replayOnly.isSelected; it.headed = headed.isSelected
         }
     }
@@ -270,6 +293,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
             checked.clear()
             shownRoot = null
             list.clear()
+            showEnvironments(null)
         }
         scannedRoot = root
         scanError = null
@@ -312,6 +336,21 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
         }
         hint.text = filesHint(s)
         showPlatforms(s.mobilePlatforms)
+        showEnvironments(service.cachedEnvironments(shownRoot ?: service.root))
+    }
+
+    /** The Environment choice: hidden without named environments, or with a saffron-ai that does not read them ([filesHint] says so) unless one was chosen before, to go back from. */
+    internal fun showEnvironments(named: SaffronEnvironments?) {
+        fillingEnvironments = true
+        try {
+            val chosen = service.environmentFor(shownRoot ?: service.root)
+            environments = named?.takeUnless { it.old && chosen.isBlank() }
+            environment.model = javax.swing.DefaultComboBoxModel((listOf("") + environments?.takeUnless { it.old }?.names.orEmpty() + chosen).distinct().toTypedArray())
+            environment.selectedItem = chosen
+            environmentRow.isVisible = environments != null
+        } finally {
+            fillingEnvironments = false
+        }
     }
 
     /** The Platform choice: hidden without a mobile block, else All and the platforms the config sets up. */
@@ -363,6 +402,7 @@ class SaffronPanel(private val project: Project, parent: Disposable) : SimpleToo
 /** The Files tab's last line: a `db` config the runner refuses first (it refuses to load the config), then a missing package. */
 internal fun filesHint(s: SaffronProjectState): String = when {
     s.configProblem != null -> s.configProblem
+    s.environments?.old == true -> ENVIRONMENTS_NEED.replaceFirstChar(Char::uppercase) + "."
     !s.packageInstalled -> "saffron-ai is not installed here: runs fall back to npx. Run npm i -D saffron-ai."
     else -> ""
 }

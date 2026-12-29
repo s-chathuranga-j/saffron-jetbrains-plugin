@@ -14,6 +14,7 @@ Saffron tests are end-to-end tests written in plain language. An AI agent record
 - **Run scenario**, **Replay only** and **Headed** above each scenario. On a Scenario Outline they run every row. Needs LSP4IJ.
 - **Right-click, Run** on a feature file, on a folder, or inside a scenario to run only that one.
 - **Run configurations** for `saffron run`, `report`, `trace`, `accept` and other commands, to save and share.
+- **Choose the environment** your runs use, if your project has [named environments](https://saffron-ai.io/docs/environments). It needs saffron-ai 1.8.7 or later.
 
 The Saffron tool window is on the right:
 

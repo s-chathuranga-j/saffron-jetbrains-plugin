@@ -105,6 +105,19 @@ object SaffronRunner {
         ProgramRunnerUtil.executeConfiguration(prepare(project, name, configure), DefaultRunExecutor.getRunExecutorInstance())
     }
 
+    /** [name] of a run on a chosen environment: one of its own for each, so that Rerun in a Run tab stays on the environment it ran on. */
+    fun onEnvironment(name: String, environment: String): String = if (environment.isBlank()) name else "$name on $environment"
+
+    /** A tool window run (all, ticked files, tags) on the shown project's chosen environment. */
+    fun executeRun(project: Project, name: String, configure: (SaffronRunConfiguration) -> Unit) {
+        val service = SaffronStatusService.getInstance(project)
+        val environment = service.environmentFor(service.root)
+        execute(project, onEnvironment(name, environment)) {
+            it.environment = environment
+            configure(it)
+        }
+    }
+
     /**
      * The named configuration, reset and then configured. It is reused by
      * name, so without the reset a switch set by an earlier button (rerecord,
@@ -128,6 +141,7 @@ object SaffronRunner {
         c.replayOnly = false
         c.headed = false
         c.rerecord = false
+        c.environment = ""
         c.extraArgs = ""
         c.scenario = null
         c.scenarioIndex = -1

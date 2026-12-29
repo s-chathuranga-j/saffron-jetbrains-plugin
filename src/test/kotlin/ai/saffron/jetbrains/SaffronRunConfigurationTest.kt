@@ -1570,7 +1570,7 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             val c = newConfiguration().apply { workingDirectory = base.toString() }
             editor.resetFrom(c)
             assertTrue(UIUtil.findComponentsOfType(editor.component, JLabel::class.java).single { it.text == "Platform:" }.isVisible)
-            val combo = UIUtil.findComponentsOfType(editor.component, com.intellij.openapi.ui.ComboBox::class.java).single { it.model.size > 0 && it.model.getElementAt(0) == "" }
+            val combo = UIUtil.findComponentsOfType(editor.component, com.intellij.openapi.ui.ComboBox::class.java).single { box -> (0 until box.model.size).any { box.model.getElementAt(it) == "android" } }
             assertEquals(listOf("", "android"), (0 until combo.model.size).map { combo.model.getElementAt(it) })
             combo.selectedItem = "android"
             editor.applyTo(c)
@@ -1578,6 +1578,128 @@ class SaffronRunConfigurationTest : BasePlatformTestCase() {
             c.checkConfiguration()
             c.platform = "ios"
             assertThrows(RuntimeConfigurationError::class.java, "--platform ios: mobile.platforms in saffron.config.json does not list ios: add it", ThrowableRunnable<Throwable> { c.checkConfiguration() })
+        }
+    }
+
+    private val named = """{"env":"dev","environments":{"dev":{},"staging":{}}}"""
+
+    /** [withPlatformProject] with a saffron-ai of [version] installed. */
+    private fun withEnvironments(config: String = named, version: String = "1.8.8", body: (Path, SaffronStatusService) -> Unit) = withPlatformProject(config) { base ->
+        val service = SaffronStatusService.getInstance(project)
+        val pkg = base.resolve("node_modules/saffron-ai")
+        try {
+            Files.createDirectories(pkg)
+            Files.writeString(pkg.resolve("package.json"), """{"version":"$version"}""")
+            service.discoverRoots()
+            body(base, service)
+        } finally {
+            service.chooseEnvironment(base, "")
+            base.resolve("node_modules").toFile().deleteRecursively()
+        }
+    }
+
+    // saffron-ai 1.8.7: named environments.
+    fun `test the Environment choice is passed on every launch path, and each environment keeps a configuration of its own`() = withEnvironments { base, service ->
+        val root = FileUtil.toSystemIndependentName(base.toString())
+        fun args(s: com.intellij.execution.RunnerAndConfigurationSettings) = SaffronCommand.arguments(s.configuration as SaffronRunConfiguration)
+        fun lens(mode: String = "run") = SaffronScenarioRun.configuration(project, root, "features/p.saffron:Web", "Web", mode)
+        val onDefault = lens()
+        assertEquals(listOf("run", "--", "features/p.saffron:Web"), args(onDefault))
+        val vf = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(base.resolve("features/p.saffron"))!!
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        val made = RunManager.getInstance(project).createConfiguration("Run p.saffron", SaffronConfigurationType.INSTANCE.factory)
+        (made.configuration as SaffronRunConfiguration).apply { workingDirectory = root; paths = "features/p.saffron" }
+        RunManager.getInstance(project).addConfiguration(made)
+        assertSame(made, contextAt(vf, null).findExisting())
+
+        service.chooseEnvironment(base, "staging")
+        assertEquals("staging", service.environmentFor(base))
+        val staging = listOf("--env", "staging")
+        for (mode in listOf("run", "replay", "headed")) assertTrue(mode, args(lens(mode)).containsAll(staging))
+        // The Run tab of the run on the default environment reruns that one: its configuration is not rewritten.
+        assertEquals("Run 'Web' on staging", lens().name)
+        assertEquals(listOf("run", "--", "features/p.saffron:Web"), args(onDefault))
+        // Right-click Run, and the gutter's; a configuration made on the default is not what they reuse now.
+        val offered = (contextAt(vf, null).configurationsFromContext ?: emptyList()).mapNotNull { it.configuration as? SaffronRunConfiguration }.single()
+        assertEquals(listOf("run") + staging + listOf("--", "features/p.saffron"), SaffronCommand.arguments(offered))
+        assertNotSame(made, contextAt(vf, null).findExisting())
+        // Before the extra arguments: an --env typed there is the last one, which the runner takes.
+        offered.extraArgs = "--env dev"
+        assertEquals(listOf("run") + staging + listOf("--env", "dev", "--", "features/p.saffron"), SaffronCommand.arguments(offered))
+        // No other command takes it.
+        offered.command = "report"; offered.extraArgs = ""
+        assertEquals(listOf("report"), SaffronCommand.arguments(offered))
+
+        // The run configuration's form keeps it.
+        val editor = SaffronSettingsEditor()
+        Disposer.register(testRootDisposable, editor)
+        val c = newConfiguration().apply { workingDirectory = base.toString() }
+        editor.resetFrom(c)
+        val combo = UIUtil.findComponentsOfType(editor.component, com.intellij.openapi.ui.ComboBox::class.java).single { box -> (0 until box.model.size).any { box.model.getElementAt(it) == "staging" } }
+        assertEquals(listOf("", "dev", "staging"), (0 until combo.model.size).map { combo.model.getElementAt(it) })
+        combo.selectedItem = "staging"
+        editor.applyTo(c)
+        assertEquals("staging", c.environment)
+        c.checkConfiguration()
+    }
+
+    fun `test a chosen environment that is gone is refused, never run on another one, and nothing is passed where none can be`() {
+        withEnvironments { base, service ->
+            service.chooseEnvironment(base, "qa")
+            assertEquals("qa", service.environmentFor(base))
+            val c = newConfiguration().apply { workingDirectory = base.toString(); environment = "qa" }
+            assertThrows(RuntimeConfigurationError::class.java, "--env qa: saffron.config.json has no such environment. It has dev, staging", ThrowableRunnable<Throwable> { c.checkConfiguration() })
+        }
+        // 1.8.6 would take staging's data to the top address, and run the top's setup commands there.
+        withEnvironments(version = "1.8.6") { base, service ->
+            service.chooseEnvironment(base, "staging")
+            // Chosen before: given, and refused, never run on the default instead.
+            assertEquals("staging", service.environmentFor(base))
+            val c = newConfiguration().apply { workingDirectory = base.toString(); environment = "staging" }
+            val need = "--env staging: named environments need saffron-ai 1.8.7 or later, installed in the project: npm i -D saffron-ai@latest"
+            assertThrows(RuntimeConfigurationError::class.java, need, ThrowableRunnable<Throwable> { c.checkConfiguration() })
+            assertTrue(ai.saffron.jetbrains.ui.filesHint(SaffronProjectScan.scan(base.toString())).startsWith("Named environments need saffron-ai 1.8.7"))
+            // Without an install npx may run an older one of the range too.
+            base.resolve("node_modules/saffron-ai").toFile().deleteRecursively()
+            Files.writeString(base.resolve("package.json"), """{"devDependencies":{"saffron-ai":"^1.8.0"}}""")
+            try { assertTrue(SaffronProjectScan.environments(base)!!.old) } finally { Files.delete(base.resolve("package.json")) }
+        }
+        // Changed on disk since the plugin last looked: the launch looks again.
+        withEnvironments { base, _ ->
+            val c = newConfiguration().apply { workingDirectory = base.toString(); environment = "staging" }
+            assertTrue(SaffronCommand.forConfiguration(c, windows = false).parametersList.list.containsAll(listOf("--env", "staging")))
+            Files.writeString(base.resolve("node_modules/saffron-ai/package.json"), """{"version":"1.8.6"}""")
+            assertThrows(com.intellij.execution.ExecutionException::class.java, "Nothing was run. --env staging: named environments need", ThrowableRunnable<Throwable> { SaffronCommand.forConfiguration(c, windows = false) })
+            Files.writeString(base.resolve("node_modules/saffron-ai/package.json"), """{"version":"1.8.8"}""")
+            Files.writeString(base.resolve("saffron.config.json"), """{"env":"dev","environments":{"dev":{}}}""")
+            assertThrows(com.intellij.execution.ExecutionException::class.java, "Nothing was run. --env staging: saffron.config.json has no such environment. It has dev", ThrowableRunnable<Throwable> { SaffronCommand.forConfiguration(c, windows = false) })
+        }
+        // Without `environments`, --env means the test data only: a configuration may name one, the choice passes none.
+        withEnvironments("""{"env":"dev"}""") { base, service ->
+            service.chooseEnvironment(base, "staging")
+            assertEquals("", service.environmentFor(base))
+            assertNull(service.environmentsOf(base))
+            newConfiguration().apply { workingDirectory = base.toString(); environment = "staging" }.checkConfiguration()
+        }
+    }
+
+    fun `test an environment says whether it records, and Last Run where the run was`() {
+        val e = ai.saffron.jetbrains.ui.SaffronEnvironments(listOf("dev", "staging"), "dev", "dev")
+        assertEquals("Default (dev)", e.label(""))
+        // SAFFRON_ENV sets another default, which the status names.
+        assertEquals("Default (staging, replays only)", e.label("", "staging"))
+        assertEquals("dev", e.label("dev"))
+        assertEquals("staging, replays only", e.label("staging"))
+        assertEquals("qa, not in saffron.config.json", e.label("qa"))
+        assertEquals("Ran on staging. Runs you start here use dev (Environment, in the Files tab)", ai.saffron.jetbrains.ui.ranOnText("staging", "dev"))
+        assertEquals("Ran on staging", ai.saffron.jetbrains.ui.ranOnText("staging", "staging"))
+        withPlatformProject("""{"env":"dev","recordOn":"staging","environments":{"dev":{},"staging":{}}}""") { base ->
+            assertEquals("staging", SaffronProjectScan.environments(base)?.records)
+            val reports = Files.createDirectories(base.resolve(".saffron/reports"))
+            try {
+                Files.writeString(reports.resolve("latest.json"), """{"totals":{"green":2,"yellow":0,"red":0},"scenarios":[],"provenance":{"environment":"staging"}}""")
+                assertEquals("Last run on staging: 2 passed · 0 pending review · 0 failed · ${'$'}0.00", SaffronProjectScan.scan(base.toString()).lastRun?.summary(""))
+            } finally { base.resolve(".saffron").toFile().deleteRecursively() }
         }
     }
 
