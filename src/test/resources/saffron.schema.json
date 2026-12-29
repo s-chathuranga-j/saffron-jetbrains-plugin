@@ -349,7 +349,33 @@
     },
     "env": {
       "type": "string",
-      "description": "The data environment, such as \"staging\": data/users.staging.json is laid over data/users.json. SAFFRON_ENV and --env win over it."
+      "description": "The environment to use when a command names none, such as \"dev\": one of environments, and data/users.dev.json laid over data/users.json. SAFFRON_ENV and --env win over it."
+    },
+    "environments": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "The environments you test on, by name, such as dev, test and prod. --env test uses the address and settings of test, its .env.test over .env, and data/users.test.json over data/users.json. Write in each only what differs there.",
+      "propertyNames": { "pattern": "^(?!(?:[Ee]xample|[Ss]ample|[Tt]emplate)$)[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+      "additionalProperties": {
+        "type": "object",
+        "description": "What differs on this environment. A setting it leaves out comes from the top of the file, but setup, teardown and reset never do.",
+        "additionalProperties": false,
+        "properties": {
+          "baseURL": { "$ref": "#/properties/baseURL" },
+          "api": { "type": "object", "allOf": [{ "$ref": "#/properties/api" }], "not": { "required": ["contract"] }, "properties": { "services": { "type": "object", "description": "What differs here of the APIs named at the top, such as the address of each.", "not": { "not": { "additionalProperties": { "not": { "required": ["contract"] } } } }, "errorMessage": "A \"contract\" stands only at the top: all environments share the recordings." } }, "description": "The APIs of this environment, over those at the top. A contract stands only at the top: all environments share the recordings." },
+          "db": { "$ref": "#/properties/db" },
+          "capabilities": { "$ref": "#/properties/capabilities" },
+          "storageState": { "$ref": "#/properties/storageState" },
+          "sessions": { "$ref": "#/properties/sessions" },
+          "secrets": { "$ref": "#/properties/secrets" },
+          "hooks": { "$ref": "#/properties/hooks" }
+        }
+      },
+      "defaultSnippets": [{ "label": "dev and test", "body": { "dev": { "baseURL": "https://dev.example.com" }, "test": { "baseURL": "https://test.example.com" } } }]
+    },
+    "recordOn": {
+      "type": "string",
+      "description": "The one environment that records and heals, by its name in environments. The others only replay, as all of them share the recordings. It is the one in env if you leave this out."
     },
     "timezone": {
       "type": "string",
@@ -382,7 +408,7 @@
       "description": "Who records and heals, how carefully, and what it may cost. accounts and models stand only here. The other settings work at the top of the file too, as before. Never write one in both places.",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|results|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|results|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes at the top of the file, not in \"ai\".",
@@ -980,7 +1006,7 @@
             "adaptable-mid"
           ],
           "default": "strict",
-          "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario. The last checks never change. Default: strict. In one run: --assertion-policy."
+          "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario, and go through a new page to reach one. The last checks never change. Default: strict. In one run: --assertion-policy."
         },
         "maxCostUsd": {
           "type": "number",
@@ -1070,7 +1096,7 @@
       "description": "What is kept of a run, to look at afterwards. These settings work at the top of the file too, as before. Never write one in both places.",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes at the top of the file, not in \"results\".",
@@ -1124,7 +1150,7 @@
       "description": "The commands that run around your tests. --no-hooks skips them for one run. These settings work at the top of the file too, as before. Never write one in both places.",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|results|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes at the top of the file, not in \"hooks\".",
@@ -1259,9 +1285,6 @@
             "type": "object",
             "description": "One more API.",
             "additionalProperties": false,
-            "required": [
-              "baseURL"
-            ],
             "properties": {
               "baseURL": {
                 "type": "string",
@@ -1387,19 +1410,7 @@
             }
           }
         }
-      },
-      "anyOf": [
-        {
-          "required": [
-            "url"
-          ]
-        },
-        {
-          "required": [
-            "databases"
-          ]
-        }
-      ]
+      }
     },
     "mobile": {
       "type": "object",
@@ -1824,7 +1835,7 @@
       "description": "The accessibility checks (beta).",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|transport|ci|secrets|explore)$": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|transport|ci|secrets|explore)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes at the top of the file, not in \"accessibility\".",
@@ -1889,7 +1900,7 @@
       "description": "How Saffron reaches a browser in another place, or an API behind a proxy.",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:baseURL|features|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|db|mobile|accessibility|ci|secrets|explore)$": {
+        "^(?:baseURL|features|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|db|mobile|accessibility|ci|secrets|explore)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes at the top of the file, not in \"transport\".",
@@ -1968,7 +1979,7 @@
       "description": "Where your CI runs, for saffron runs, saffron import --run and the CI views of your editor. Who records and heals is in \"ai\".",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|accessibility|transport|secrets|explore)$": {
+        "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|accessibility|transport|secrets|explore)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes at the top of the file, not in \"ci\".",
@@ -2061,6 +2072,7 @@
       }
     }
   },
+  "dependencies": { "environments": ["env"], "recordOn": ["environments"] },
   "patternProperties": {
     "^(?:helpers|plugins)$": {
       "not": {},
@@ -2157,7 +2169,7 @@
         "strict",
         "adaptable-mid"
       ],
-      "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario. The last checks never change. Default: strict. In one run: --assertion-policy. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
+      "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario, and go through a new page to reach one. The last checks never change. Default: strict. In one run: --assertion-policy. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it.",
       "doNotSuggest": true
     },
     "^maxCostUsd$": {
@@ -2297,6 +2309,15 @@
     }
   },
   "allOf": [
+    {
+      "if": { "not": { "required": ["environments"] } },
+      "then": {
+        "properties": {
+          "db": { "anyOf": [{ "required": ["url"] }, { "required": ["databases"] }] },
+          "api": { "properties": { "services": { "not": { "not": { "additionalProperties": { "required": ["baseURL"] } } }, "errorMessage": "Each API here needs a \"baseURL\"." } } }
+        }
+      }
+    },
     {
       "if": {
         "required": [
@@ -2592,7 +2613,7 @@
             "not": {},
             "doNotSuggest": true,
             "errorMessage": "It stands in \"ai\" too. Keep that one, and take this one out.",
-            "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario. The last checks never change. Default: strict. In one run: --assertion-policy. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
+            "description": "\"adaptable-mid\" lets the agent change checks in the middle of a scenario, and go through a new page to reach one. The last checks never change. Default: strict. In one run: --assertion-policy. Its place is in \"ai\" now. Here it works too: npx saffron config tidy moves it."
           }
         }
       }

@@ -195,6 +195,7 @@ class SaffronSchemaTest : BasePlatformTestCase() {
             config to listOf(
                 "", "ai", "ai.models", "results", "hooks", "api", "api.services.*", "db", "db.databases.*", "mobile", "mobile.ios", "mobile.android", "mobile.ios.cloud", "mobile.android.cloud",
                 "accessibility", "transport", "transport.browser", "transport.api", "ci", "secrets", "explore", "sessions.*",
+                "environments.*",
             ),
             extensions to listOf("", "helpers.*", "plugins.*"),
         )
@@ -204,6 +205,11 @@ class SaffronSchemaTest : BasePlatformTestCase() {
             val text = block.split(".").filter { it.isNotEmpty() }.foldRight("{ \"|\" }") { name, inner -> "{ \"${name.replace("*", "one")}\": $inner }" }
             assertEquals("$file, in \"$block\"", settings(file, block).sorted(), offeredIn(file, text).sorted())
         }
+        // An environment's own blocks take what the ones at the top take, but for the contract, which stands at the top alone.
+        val environment = { inner: String -> offeredIn(config, "{ \"env\": \"test\", \"environments\": { \"test\": $inner } }") }
+        assertEquals(settings(config, "api.services.*") - "contract", environment("{ \"api\": { \"services\": { \"one\": { \"|\" } } } }").toSet() - "contract")
+        assertEquals(settings(config, "hooks"), environment("{ \"hooks\": { \"|\" } }").toSet())
+        assertEquals(settings(config, "db"), environment("{ \"db\": { \"|\" } }").toSet())
     }
 
     fun `test completion offers the values a setting takes`() {
@@ -299,7 +305,7 @@ class SaffronSchemaTest : BasePlatformTestCase() {
               "${'$'}schema": "./node_modules/saffron-ai/saffron.schema.json",
               "baseURL": "https://shop.example.com", "features": "features", "browser": ["chromium", "webkit"], "device": "iPhone 15", "viewport": "1280x720",
               "workers": 4, "shardBy": "file", "retries": 0, "actionTimeoutMs": 8000, "pollIntervalMs": 50, "strict": true, "storageState": "auth/all.json",
-              "sessions": { "buyer": { "storageState": "auth/buyer.json" } }, "dataDir": "data", "env": "staging", "timezone": "Europe/Berlin", "dateLocale": "de-DE",
+              "sessions": { "buyer": { "storageState": "auth/buyer.json" } }, "dataDir": "data", "env": "staging", "environments": { "staging": { "baseURL": "https://staging.example.com", "api": { "services": { "orders": { "baseURL": "https://orders.staging.example.com" } } } } }, "recordOn": "staging", "timezone": "Europe/Berlin", "dateLocale": "de-DE",
               "requirementTag": "^@REQ", "capabilities": { "sso": false },
               "ai": {
                 "provider": "claude", "model": "m", "healModel": "h", "antigravityApiKey": false, "maxTurns": 150, "snapshotMode": "full", "agentWorkers": 2, "reuseSteps": true,
