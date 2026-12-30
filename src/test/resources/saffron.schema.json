@@ -1892,6 +1892,11 @@
             "errorMessage": "Write some text here, in quotes."
           },
           "description": "CSS selectors for parts that no check looks at."
+        },
+        "advice": {
+          "type": "boolean",
+          "default": false,
+          "description": "Adds advice to the report, on pages that \"scan\" or --a11y checks. It fails nothing and is not part of WCAG. Default: false."
         }
       }
     },
