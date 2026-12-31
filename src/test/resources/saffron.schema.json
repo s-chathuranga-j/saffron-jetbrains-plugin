@@ -414,7 +414,7 @@
           "errorMessage": "This setting goes at the top of the file, not in \"ai\".",
           "description": "This setting goes at the top of the file, not in \"ai\"."
         },
-        "^(?:trace|video|screenshot)$": {
+        "^(?:trace|video|screenshot|junit)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"results\".",
@@ -1093,7 +1093,7 @@
     },
     "results": {
       "type": "object",
-      "description": "What is kept of a run, to look at afterwards. These settings work at the top of the file too, as before. Never write one in both places.",
+      "description": "What is kept of a run, to look at afterwards. junit stands only here. The other settings work at the top of the file too, as before. Never write one in both places.",
       "additionalProperties": false,
       "patternProperties": {
         "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|hooks|api|db|mobile|accessibility|transport|ci|secrets|explore)$": {
@@ -1142,6 +1142,24 @@
           ],
           "default": "viewport",
           "description": "The picture of a failed step. \"full-page\" takes the whole page, \"off\" takes none. Default: viewport."
+        },
+        "junit": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "pattern": "^(?!.*\\{env:).*[^\\\\/]\\.[xX][mM][lL]$",
+              "errorMessage": "Write the path of a file that ends in .xml."
+            }
+          ],
+          "default": false,
+          "examples": [
+            true,
+            "reports/junit.xml"
+          ],
+          "description": "Writes the results as a JUnit XML file too, for your CI service. The Saffron report is always written. true writes .saffron/reports/junit.xml, or give a path of your own. Default: false."
         }
       }
     },
@@ -1162,7 +1180,7 @@
           "errorMessage": "This setting goes in \"ai\".",
           "description": "This setting goes in \"ai\"."
         },
-        "^(?:trace|video|screenshot)$": {
+        "^(?:trace|video|screenshot|junit)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"results\".",
@@ -1847,7 +1865,7 @@
           "errorMessage": "This setting goes in \"ai\".",
           "description": "This setting goes in \"ai\"."
         },
-        "^(?:trace|video|screenshot)$": {
+        "^(?:trace|video|screenshot|junit)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"results\".",
@@ -1892,6 +1910,11 @@
             "errorMessage": "Write some text here, in quotes."
           },
           "description": "CSS selectors for parts that no check looks at."
+        },
+        "advice": {
+          "type": "boolean",
+          "default": false,
+          "description": "Adds advice to the report, on pages that \"scan\" or --a11y checks. It fails nothing and is not part of WCAG. Default: false."
         }
       }
     },
@@ -1912,7 +1935,7 @@
           "errorMessage": "This setting goes in \"ai\".",
           "description": "This setting goes in \"ai\"."
         },
-        "^(?:trace|video|screenshot)$": {
+        "^(?:trace|video|screenshot|junit)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"results\".",
@@ -1991,7 +2014,7 @@
           "errorMessage": "This setting goes in \"ai\".",
           "description": "This setting goes in \"ai\"."
         },
-        "^(?:trace|video|screenshot)$": {
+        "^(?:trace|video|screenshot|junit)$": {
           "not": {},
           "doNotSuggest": true,
           "errorMessage": "This setting goes in \"results\".",
@@ -2085,6 +2108,12 @@
       "doNotSuggest": true,
       "errorMessage": "This goes inside \"mobile\".",
       "description": "This goes inside \"mobile\"."
+    },
+    "^junit$": {
+      "not": {},
+      "doNotSuggest": true,
+      "errorMessage": "This setting goes in \"results\".",
+      "description": "This setting goes in \"results\"."
     },
     "^(?:accounts|models)$": {
       "not": {},

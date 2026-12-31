@@ -200,7 +200,7 @@ class SaffronSchemaTest : BasePlatformTestCase() {
             extensions to listOf("", "helpers.*", "plugins.*"),
         )
         assertTrue(settings(config, "").containsAll(listOf("baseURL", "browser", "ai", "results", "hooks")))
-        assertEquals(setOf("trace", "video", "screenshot"), settings(config, "results"))
+        assertEquals(setOf("trace", "video", "screenshot", "junit"), settings(config, "results"))
         for ((file, paths) in blocks) for (block in paths) {
             val text = block.split(".").filter { it.isNotEmpty() }.foldRight("{ \"|\" }") { name, inner -> "{ \"${name.replace("*", "one")}\": $inner }" }
             assertEquals("$file, in \"$block\"", settings(file, block).sorted(), offeredIn(file, text).sorted())
