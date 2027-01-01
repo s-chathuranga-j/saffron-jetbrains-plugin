@@ -21,7 +21,7 @@ The Saffron tool window is on the right:
 | Tab | What you do there |
 |---|---|
 | Files | Run ticked files or all of them, on iOS or Android too (preview) |
-| Last Run | Follow a run live. Then open a failed step's picture, video, crash report or replay, and see what accessibility checks found (beta) |
+| Last Run | Follow a run live. Then open a failed step's picture, video, crash report or replay, and see what accessibility checks found |
 | Proposals | Read what each recording or heal changes, then accept or reject it. Open a draft pull request, or write Playwright specs (beta) |
 | CI Runs | See what your branch's runs on GitHub Actions or Azure Pipelines (experimental) found, and import their heals |
 | Tags | Tick tags and run them |

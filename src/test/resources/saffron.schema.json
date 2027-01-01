@@ -1850,7 +1850,7 @@
     },
     "accessibility": {
       "type": "object",
-      "description": "The accessibility checks (beta).",
+      "description": "The accessibility checks.",
       "additionalProperties": false,
       "patternProperties": {
         "^(?:baseURL|features|browser|device|viewport|workers|shardBy|retries|actionTimeoutMs|pollIntervalMs|strict|storageState|sessions|dataDir|env|environments|recordOn|timezone|dateLocale|requirementTag|capabilities|ai|results|hooks|api|db|mobile|transport|ci|secrets|explore)$": {
